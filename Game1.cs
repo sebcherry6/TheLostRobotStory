@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using TheLostRobotStory.Core;
@@ -10,7 +11,7 @@ namespace TheLostRobotStory
     // the scene stack. Gameplay code moved to Scenes/GameplayScene.cs.
     public class Game1 : Game
     {
-        public static readonly Color BackgroundColor = new Color(16, 18, 26);
+        public static readonly Color BackgroundColor = Theme.Background;
 
         private readonly GraphicsDeviceManager _graphics;
         private SpriteBatch _spriteBatch;
@@ -50,10 +51,26 @@ namespace TheLostRobotStory
 
             ApplySettings(SaveSystem.LoadSettings());
 
-            SpriteFont font = Content.Load<SpriteFont>("UIFont");
+            // UIFont is the fallback; the WebCherry fonts are picked up once they're in Content/Fonts
+            SpriteFont fallback = Content.Load<SpriteFont>("UIFont");
+            SpriteFont body = TryLoadFont("Fonts/Body") ?? fallback;
 
-            _scenes = new SceneManager(this, font);
-            _scenes.Push(new MainMenuScene());
+            Theme.Initialize(GraphicsDevice, body, TryLoadFont("Fonts/Heading"), TryLoadFont("Fonts/Mono"));
+
+            _scenes = new SceneManager(this, body);
+            _scenes.Push(new SplashScene());
+        }
+
+        private SpriteFont TryLoadFont(string asset)
+        {
+            try
+            {
+                return Content.Load<SpriteFont>(asset);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         public void ApplySettings(GameSettings settings)

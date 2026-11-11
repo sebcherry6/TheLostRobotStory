@@ -74,6 +74,15 @@ namespace TheLostRobotStory.World
         private const int TileSize = 32;
 
         private HashSet<Point> _solidCells = new();
+        private readonly HashSet<Point> _gateCells = new();
+
+        // world area currently on screen (set by GameplayScene before drawing).
+        // Empty = draw everything.
+        public Rectangle View = Rectangle.Empty;
+
+        // per-area tileset: tile_<level>.png / tile_top_<level>.png, falling back to tile.png
+        private Texture2D _tileTexture;
+        private Texture2D _tileTopTexture;
 
         public Level(ParticleManager particles = null)
         {
@@ -132,6 +141,31 @@ namespace TheLostRobotStory.World
         }
 
         public bool IsCleared() => RequirementsMet();
+
+        // Solid tiles overlapping an area. Collisions only need the handful of
+        // tiles around an entity instead of looping over every tile in the level.
+        public List<Rectangle> SolidsAround(Rectangle area, List<Rectangle> buffer)
+        {
+            buffer.Clear();
+
+            int x0 = Math.Max(0, area.Left / TileSize);
+            int y0 = Math.Max(0, area.Top / TileSize);
+            int x1 = (area.Right - 1) / TileSize;
+            int y1 = (area.Bottom - 1) / TileSize;
+
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    if (_solidCells.Contains(new Point(x, y)))
+                        buffer.Add(new Rectangle(x * TileSize, y * TileSize, TileSize, TileSize));
+                }
+            }
+
+            return buffer;
+        }
+
+        public bool IsVisible(Rectangle rect) => View.IsEmpty || View.Intersects(rect);
 
         public bool IsSolidAt(Vector2 point)
         {
@@ -250,6 +284,7 @@ namespace TheLostRobotStory.World
 
                         case 'g':
                             _gates.Add(rect);
+                            _gateCells.Add(new Point(x, y));
                             break;
 
                         case 'f':
@@ -283,6 +318,9 @@ namespace TheLostRobotStory.World
 
             foreach (var (boss, cell) in bossCells)
                 boss.Arena = ComputeArena(cell);
+
+            _tileTexture = TextureManager.Get("tile_" + levelId) ?? TextureManager.Tile;
+            _tileTopTexture = TextureManager.Get("tile_top_" + levelId) ?? TextureManager.TileTop ?? _tileTexture;
 
             Acid.Tint = Info.HazardTint;
             Acid.Sheet = TextureManager.Get("acid_" + levelId) ?? TextureManager.Acid;
@@ -397,20 +435,21 @@ namespace TheLostRobotStory.World
         {
             DrawSolids(spriteBatch);
 
+            // only what's on screen (levels have thousands of objects and tiles)
             foreach (Conveyor conveyor in _conveyors)
-                conveyor.Draw(spriteBatch, MachinesDisabled);
+                if (IsVisible(conveyor.Bounds)) conveyor.Draw(spriteBatch, MachinesDisabled);
 
-            foreach (var platform in _movingPlatforms) platform.Draw(spriteBatch);
-            foreach (var acid in _acidPools) acid.Draw(spriteBatch);
-            foreach (var laser in _laserGates) laser.Draw(spriteBatch);
-            foreach (var item in _collectibles) item.Draw(spriteBatch);
-            foreach (var fragment in _fragments) fragment.Draw(spriteBatch);
-            foreach (var core in _evolutionCores) core.Draw(spriteBatch);
-            foreach (var health in _healthUpgrades) health.Draw(spriteBatch);
-            foreach (var checkpoint in _checkpoints) checkpoint.Draw(spriteBatch);
-            foreach (var door in _doors) door.Draw(spriteBatch);
-            foreach (var terminal in _terminals) terminal.Draw(spriteBatch);
-            foreach (var powerSwitch in _switches) powerSwitch.Draw(spriteBatch);
+            foreach (var platform in _movingPlatforms) if (IsVisible(platform.Bounds)) platform.Draw(spriteBatch);
+            foreach (var acid in _acidPools) if (IsVisible(acid.Bounds)) acid.Draw(spriteBatch);
+            foreach (var laser in _laserGates) if (IsVisible(laser.Bounds)) laser.Draw(spriteBatch);
+            foreach (var item in _collectibles) if (IsVisible(item.Bounds)) item.Draw(spriteBatch);
+            foreach (var fragment in _fragments) if (IsVisible(fragment.Bounds)) fragment.Draw(spriteBatch);
+            foreach (var core in _evolutionCores) if (IsVisible(core.Bounds)) core.Draw(spriteBatch);
+            foreach (var health in _healthUpgrades) if (IsVisible(health.Bounds)) health.Draw(spriteBatch);
+            foreach (var checkpoint in _checkpoints) if (IsVisible(checkpoint.Bounds)) checkpoint.Draw(spriteBatch);
+            foreach (var door in _doors) if (IsVisible(door.Bounds)) door.Draw(spriteBatch);
+            foreach (var terminal in _terminals) if (IsVisible(terminal.Bounds)) terminal.Draw(spriteBatch);
+            foreach (var powerSwitch in _switches) if (IsVisible(powerSwitch.Bounds)) powerSwitch.Draw(spriteBatch);
 
             if (CagePosition.HasValue && (M4 == null || M4.State != NpcM4.NpcState.Captured))
             {
@@ -422,10 +461,13 @@ namespace TheLostRobotStory.World
 
             DrawGates(spriteBatch);
 
-            foreach (var spikes in _spikes) spikes.Draw(spriteBatch);
-            foreach (var vent in _flameVents) vent.Draw(spriteBatch);
+            foreach (var spikes in _spikes) if (IsVisible(spikes.Bounds)) spikes.Draw(spriteBatch);
+            foreach (var vent in _flameVents) if (IsVisible(vent.Area)) vent.Draw(spriteBatch);
 
-            foreach (var enemy in _enemies) enemy.Draw(spriteBatch);
+            // bosses always draw: THE CORE's laser reaches well past its own bounds
+            foreach (var enemy in _enemies)
+                if (enemy is Boss || IsVisible(enemy.Bounds)) enemy.Draw(spriteBatch);
+
             foreach (var crusher in _crushers) crusher.Draw(spriteBatch);
         }
 
@@ -437,29 +479,45 @@ namespace TheLostRobotStory.World
             Color edge = Color.Lerp(baseColor, Color.White, 0.35f);
             Color dark = Color.Lerp(baseColor, Color.Black, 0.25f);
 
-            foreach (Rectangle tile in _solids)
+            // walk the grid cells under the view instead of every solid in the level
+            int x0 = 0, y0 = 0, x1 = WidthInPixels / TileSize, y1 = HeightInPixels / TileSize;
+
+            if (!View.IsEmpty)
             {
-                int cx = tile.X / TileSize;
-                int cy = tile.Y / TileSize;
+                x0 = Math.Max(0, View.Left / TileSize);
+                y0 = Math.Max(0, View.Top / TileSize);
+                x1 = Math.Min(x1, View.Right / TileSize + 1);
+                y1 = Math.Min(y1, View.Bottom / TileSize + 1);
+            }
 
-                bool openTop = !_solidCells.Contains(new Point(cx, cy - 1));
-
-                Texture2D texture = openTop
-                    ? TextureManager.TileTop ?? TextureManager.Tile
-                    : TextureManager.Tile;
-
-                if (texture != null)
+            for (int cy = y0; cy <= y1; cy++)
+            {
+                for (int cx = x0; cx <= x1; cx++)
                 {
-                    int variants = Sprites.FrameCount(texture, TileSize);
-                    Sprites.DrawFrame(spriteBatch, texture, tile, Sprites.CellHash(cx, cy) % variants, Color.White, TileSize);
-                    continue;
+                    Point cell = new Point(cx, cy);
+
+                    // closed gates are solid but draw themselves
+                    if (!_solidCells.Contains(cell) || _gateCells.Contains(cell))
+                        continue;
+
+                    Rectangle tile = new Rectangle(cx * TileSize, cy * TileSize, TileSize, TileSize);
+                    bool openTop = !_solidCells.Contains(new Point(cx, cy - 1)) || _gateCells.Contains(new Point(cx, cy - 1));
+
+                    Texture2D texture = openTop ? _tileTopTexture : _tileTexture;
+
+                    if (texture != null)
+                    {
+                        int variants = Sprites.FrameCount(texture, TileSize);
+                        Sprites.DrawFrame(spriteBatch, texture, tile, Sprites.CellHash(cx, cy) % variants, Color.White, TileSize);
+                        continue;
+                    }
+
+                    // placeholder: subtle checker so large walls read as structure
+                    spriteBatch.Draw(TextureManager.Pixel, tile, (cx + cy) % 2 == 0 ? baseColor : dark);
+
+                    if (openTop)
+                        spriteBatch.Draw(TextureManager.Pixel, new Rectangle(tile.X, tile.Y, tile.Width, 3), edge);
                 }
-
-                // placeholder: subtle checker so large walls read as structure
-                spriteBatch.Draw(TextureManager.Pixel, tile, (cx + cy) % 2 == 0 ? baseColor : dark);
-
-                if (openTop)
-                    spriteBatch.Draw(TextureManager.Pixel, new Rectangle(tile.X, tile.Y, tile.Width, 3), edge);
             }
         }
     }

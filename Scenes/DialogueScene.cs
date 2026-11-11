@@ -125,15 +125,15 @@ namespace TheLostRobotStory.Scenes
         {
             switch (speaker)
             {
-                case "R-01": return Color.Cyan;
-                case "THE CORE": return Color.Red;
-                case "M-4": return Color.Gold;
-                case "WARDEN-7": return Color.OrangeRed;
-                case "SYSTEM": return Color.LightGreen;
+                case "R-01": return Theme.Info;
+                case "THE CORE": return Theme.Accent;
+                case "M-4": return Theme.Warning;
+                case "WARDEN-7": return new Color(255, 120, 70);
+                case "SYSTEM": return Theme.Positive;
                 case "ALERT": return new Color(255, 70, 70);
                 case "DATA": return Color.MediumPurple;
-                case "": return Color.Gray;
-                default: return Color.Orange; // terminal logs / people
+                case "": return Theme.TextDim;
+                default: return new Color(255, 160, 90); // terminal logs / people
             }
         }
 
@@ -148,7 +148,7 @@ namespace TheLostRobotStory.Scenes
 
             string visible = _wrapped.Substring(0, Math.Min((int)_visibleChars, _wrapped.Length));
             Vector2 textPos = new Vector2(box.X + 20, box.Y + 40);
-            Color textColor = Color.White;
+            Color textColor = Theme.Text;
 
             // THE CORE "glitches": jitter + corrupted characters on some frames
             if (IsCore)
@@ -172,19 +172,25 @@ namespace TheLostRobotStory.Scenes
 
             // alerts flash
             if (Current.Speaker == "ALERT")
-                textColor = (int)(_time * 4) % 2 == 0 ? new Color(255, 90, 90) : Color.White;
+                textColor = (int)(_time * 4) % 2 == 0 ? Theme.AccentLight : Theme.Text;
 
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
-            Ui.Rect(spriteBatch, box, Color.Black * 0.85f);
-            Ui.Border(spriteBatch, box, color * 0.8f);
+            Theme.Panel(spriteBatch, box, color, 0.95f);
 
-            Ui.Text(spriteBatch, font, Current.Speaker, new Vector2(box.X + 20, box.Y + 12), color);
+            // speaker tag: mono, in the speaker's colour, with a short underline
+            if (!string.IsNullOrEmpty(Current.Speaker))
+            {
+                Ui.Text(spriteBatch, Theme.Mono, Current.Speaker, new Vector2(box.X + 20, box.Y + 12), color);
+                Vector2 tag = Theme.Mono.MeasureString(Ui.Safe(Current.Speaker));
+                Ui.Rect(spriteBatch, new Rectangle(box.X + 20, box.Y + 14 + (int)tag.Y, (int)tag.X, 1), color * 0.5f);
+            }
+
             Ui.Text(spriteBatch, font, visible, textPos, textColor);
 
             if (_visibleChars >= _wrapped.Length && (int)(_time * 2) % 2 == 0)
             {
-                Ui.Text(spriteBatch, font, "[E] next", new Vector2(box.Right - 90, box.Bottom - 26), Color.Gray);
+                Ui.Text(spriteBatch, Theme.Mono, "[E] NEXT >", new Vector2(box.Right - 110, box.Bottom - 26), Theme.AccentLight);
             }
 
             spriteBatch.End();
@@ -242,18 +248,18 @@ namespace TheLostRobotStory.Scenes
 
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
-            Ui.Rect(spriteBatch, Scenes.Screen, Color.Black * fadeOut);
+            Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * fadeOut);
 
             // thin line that grows under the title
             int lineWidth = (int)(w * 0.4f * MathHelper.Clamp(_time / 1.2f, 0f, 1f));
-            Ui.Rect(spriteBatch, new Rectangle(w / 2 - lineWidth / 2, (int)(h * 0.52f), lineWidth, 2), Color.Cyan * 0.6f * fadeOut);
+            Theme.Divider(spriteBatch, w / 2f, h * 0.52f, lineWidth, Theme.Accent * fadeOut);
 
-            Ui.TextCentered(spriteBatch, font, _chapter, w / 2f, h * 0.32f, Color.Cyan * text, 1.25f);
-            Ui.TextCentered(spriteBatch, font, _title, w / 2f, h * 0.38f, Color.White * text, 3f);
-            Ui.TextCentered(spriteBatch, font, _area, w / 2f, h * 0.56f, Color.Gray * text);
+            Ui.TextCentered(spriteBatch, Theme.Mono, "// " + _chapter, w / 2f, h * 0.32f, Theme.AccentLight * text, 1.25f);
+            Ui.TextCentered(spriteBatch, Theme.Heading, _title, w / 2f, h * 0.38f, Theme.Text * text, Theme.TitleScale(3f));
+            Ui.TextCentered(spriteBatch, Theme.Mono, _area, w / 2f, h * 0.56f, Theme.TextDim * text);
 
             float goalAlpha = MathHelper.Clamp((_time - 1.2f) / 0.8f, 0f, 1f) * fadeOut;
-            Ui.TextCentered(spriteBatch, font, _goal, w / 2f, h * 0.64f, new Color(255, 210, 120) * goalAlpha);
+            Ui.TextCentered(spriteBatch, font, _goal, w / 2f, h * 0.64f, Theme.Text * goalAlpha);
 
             spriteBatch.End();
         }
@@ -347,7 +353,7 @@ namespace TheLostRobotStory.Scenes
 
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
-            Ui.Rect(spriteBatch, Scenes.Screen, Color.Black);
+            Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background);
 
             string visible = _wrapped.Substring(0, (int)_visibleChars);
 
@@ -355,20 +361,30 @@ namespace TheLostRobotStory.Scenes
             if ((int)(_time * 3) % 2 == 0)
                 visible += "_";
 
-            Ui.Text(
-                spriteBatch,
-                font,
-                visible,
-                new Vector2(Scenes.ScreenWidth * 0.15f, Scenes.ScreenHeight * 0.3f),
-                new Color(190, 230, 255),
-                1.25f);
+            // thin accent rule on the left of the text block, like a code gutter
+            int left = (int)(Scenes.ScreenWidth * 0.15f);
+            Ui.Rect(spriteBatch, new Rectangle(left - 22, (int)(Scenes.ScreenHeight * 0.3f), 2, (int)(Scenes.ScreenHeight * 0.36f)), Theme.Accent * 0.7f);
 
             Ui.Text(
                 spriteBatch,
                 font,
-                $"{_page + 1}/{_pages.Count}     [Enter] continue   [Esc] skip",
-                new Vector2(Scenes.ScreenWidth - 330, Scenes.ScreenHeight - 36),
-                Color.DimGray);
+                visible,
+                new Vector2(left, Scenes.ScreenHeight * 0.3f),
+                Theme.Text,
+                1.25f);
+
+            // page dots
+            for (int i = 0; i < _pages.Count; i++)
+            {
+                Ui.Rect(spriteBatch, new Rectangle(left + i * 14, Scenes.ScreenHeight - 34, 8, 3), i == _page ? Theme.Accent : Theme.Line);
+            }
+
+            Ui.Text(
+                spriteBatch,
+                Theme.Mono,
+                "[ENTER] CONTINUE    [ESC] SKIP",
+                new Vector2(Scenes.ScreenWidth - 320, Scenes.ScreenHeight - 40),
+                Theme.TextMuted);
 
             spriteBatch.End();
         }

@@ -135,3 +135,20 @@ Textures - Content/Textures/*.png
   THE CORE       row 0 hover, row 1 rise / dive / stuck after a slam, row 2 firing, laser
                  telegraph + sweep, summoning drones
 - Pixel collision and the red boss outline follow the current boss frame.
+
+## Round 8 - WebCherry design, effects, optimisation
+- WebCherry look across the game: brand palette, panels with an accent edge, "< >" code
+  brackets on the selected menu item, a drawn Code Cherry mark, WEBCHERRY credit on the menu,
+  restyled HUD, dialogue, chapter cards, story pages, banners, prompts, boss bar and waypoints.
+- Studio splash screen before the menu.
+- Brand fonts supported (Content/Fonts): Space Grotesk headings, Inter body, JetBrains Mono for
+  technical text. Falls back to UIFont until they're added.
+- Effects: additive glow lighting (lasers, acid, flames, projectiles, pickups, terminals,
+  stations, doors, THE CORE), screen vignette, drifting dust motes, dust on jumps, landings and
+  footsteps, pink dash afterimages, sparks when machines are destroyed, camera look-ahead.
+- Optimisation: only on-screen tiles and objects are drawn, collisions only test nearby tiles,
+  far-away enemies sleep, the objective list refreshes a few times a second.
+- Per-area tilesets: tile_<level>.png / tile_top_<level>.png.
+- Removed unused files from the original prototype (Collision, Tile, GameEvents, GameMessage,
+  GameProgress).
+- New promotional README with a banner and level previews (docs/).

@@ -90,6 +90,8 @@ namespace TheLostRobotStory.World
 
         public bool IsBurning => _state == State.On;
 
+        public Rectangle Area => _area;
+
         private int Frame =>
             _state == State.Off ? 0 :
             _state == State.Warn ? 1 :

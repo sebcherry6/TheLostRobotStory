@@ -104,7 +104,7 @@ namespace TheLostRobotStory.Scenes
 
         protected virtual void DrawBackground(SpriteBatch spriteBatch)
         {
-            Ui.Rect(spriteBatch, Scenes.Screen, Color.Black * 0.75f);
+            Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * 0.86f);
         }
 
         protected virtual void DrawExtra(SpriteBatch spriteBatch) { }
@@ -121,16 +121,25 @@ namespace TheLostRobotStory.Scenes
 
             float y = Scenes.ScreenHeight * 0.18f;
 
-            string title = Ui.Wrap(font, Title, maxWidth, TitleScale);
-            Ui.TextCentered(spriteBatch, font, title, centerX, y, Color.Cyan, TitleScale);
-            y += font.MeasureString(title).Y * TitleScale + 10;
-
-            if (!string.IsNullOrEmpty(Subtitle))
+            if (!string.IsNullOrEmpty(Title))
             {
-                Ui.TextCentered(spriteBatch, font, Subtitle, centerX, y, Color.Gray);
+                // headings use the brand heading font; the pixel fallback needs its old scale
+                SpriteFont headingFont = Theme.Heading;
+                float scale = Theme.HasHeadingFont ? (TitleScale >= 2f ? 1f : 0.7f) : TitleScale;
+
+                string title = Ui.Wrap(headingFont, Title, maxWidth, scale);
+                Ui.TextCentered(spriteBatch, headingFont, title, centerX, y, Theme.Text, scale);
+                y += headingFont.MeasureString(title).Y * scale + 12;
+
+                Theme.Divider(spriteBatch, centerX, y - 4, 220, Theme.Accent);
+                y += 8;
             }
 
+            if (!string.IsNullOrEmpty(Subtitle))
+                Ui.TextCentered(spriteBatch, Theme.Mono, Subtitle, centerX, y, Theme.TextDim);
+
             float itemY = Scenes.ScreenHeight * 0.45f;
+            float itemScale = font == Theme.Mono || !Theme.HasHeadingFont ? 1.25f : 1f;
 
             for (int i = 0; i < Items.Count; i++)
             {
@@ -138,20 +147,28 @@ namespace TheLostRobotStory.Scenes
                 bool enabled = IsEnabled(Items[i]);
 
                 string label = Items[i].Label();
+                Vector2 size = font.MeasureString(Ui.Safe(label)) * itemScale;
+                float rowY = itemY + i * 34;
 
                 if (selected)
-                    label = "> " + label + " <";
+                {
+                    // highlighted row: raised strip, accent edge and "< >" code brackets
+                    Rectangle row = new Rectangle((int)(centerX - size.X / 2f) - 36, (int)rowY - 5, (int)size.X + 72, (int)size.Y + 10);
+                    float pulse = 0.75f + 0.25f * (float)Math.Sin(Time * 5f);
+
+                    Ui.Rect(spriteBatch, row, Theme.SurfaceRaised * 0.9f);
+                    Ui.Rect(spriteBatch, new Rectangle(row.X, row.Y, 3, row.Height), Theme.Accent);
+
+                    Ui.Text(spriteBatch, font, "<", new Vector2(row.X + 12, rowY), Theme.AccentLight * pulse, itemScale);
+                    Ui.Text(spriteBatch, font, ">", new Vector2(row.Right - 12 - font.MeasureString(">").X * itemScale, rowY), Theme.AccentLight * pulse, itemScale);
+                }
 
                 Color color =
-                    !enabled ? Color.DimGray :
-                    selected ? Color.Yellow :
-                    Color.White;
+                    !enabled ? Theme.TextMuted :
+                    selected ? Theme.Text :
+                    Theme.TextDim;
 
-                // selected entry gently pulses
-                if (selected)
-                    color *= 0.8f + 0.2f * (float)Math.Sin(Time * 6f);
-
-                Ui.TextCentered(spriteBatch, font, label, centerX, itemY + i * 34, color, 1.25f);
+                Ui.TextCentered(spriteBatch, font, label, centerX, rowY, color, itemScale);
             }
 
             DrawExtra(spriteBatch);
@@ -258,12 +275,12 @@ namespace TheLostRobotStory.Scenes
             else
                 DrawGridFallback(spriteBatch, w, h);
 
-            // darken the top for the title and give the menu a panel
-            Ui.Rect(spriteBatch, new Rectangle(0, 0, w, (int)(h * 0.32f)), Color.Black * 0.35f);
+            // brand-tinted shade over the scene, darker at the top for the title
+            Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * 0.25f);
+            Ui.Rect(spriteBatch, new Rectangle(0, 0, w, (int)(h * 0.34f)), Theme.Background * 0.55f);
 
-            Rectangle panel = new Rectangle(w / 2 - 230, (int)(h * 0.45f) - 18, 460, Items.Count * 34 + 30);
-            Ui.Rect(spriteBatch, panel, Color.Black * 0.6f);
-            Ui.Border(spriteBatch, panel, Color.Cyan * 0.35f, 1);
+            Rectangle panel = new Rectangle(w / 2 - 240, (int)(h * 0.45f) - 22, 480, Items.Count * 34 + 38);
+            Theme.Panel(spriteBatch, panel, Theme.Accent, 0.88f);
         }
 
         private void DrawMenuScene(SpriteBatch spriteBatch, int w, int h)
@@ -381,20 +398,29 @@ namespace TheLostRobotStory.Scenes
             }
             else
             {
-                float y = h * 0.1f;
-                Ui.TextCentered(spriteBatch, font, "THE LOST ROBOT STORY", w / 2f + 4, y + 4, Color.Black * 0.8f, 3f);
-                Ui.TextCentered(spriteBatch, font, "THE LOST ROBOT STORY", w / 2f, y, Color.White, 3f);
+                float y = h * 0.09f;
+                SpriteFont heading = Theme.Heading;
+                float scale = Theme.TitleScale(3f);
+
+                Ui.TextCentered(spriteBatch, heading, "THE LOST ROBOT STORY", w / 2f + 3, y + 3, Color.Black * 0.7f, scale);
+                Ui.TextCentered(spriteBatch, heading, "THE LOST ROBOT STORY", w / 2f, y, Theme.Text, scale);
+
+                float under = y + heading.LineSpacing * scale + 10;
+                Theme.Divider(spriteBatch, w / 2f, under, 420, Theme.Accent);
 
                 bool flicker = Math.Sin(Time * 13f) > 0.93;
-                Ui.TextCentered(spriteBatch, font, "- SIGNAL LOST -", w / 2f, y + 64, (flicker ? Color.DarkCyan : Color.Cyan) * 0.9f, 1.25f);
+                Ui.TextCentered(spriteBatch, Theme.Mono, "// SIGNAL LOST", w / 2f, under + 12, (flicker ? Theme.Accent : Theme.AccentLight) * 0.95f);
             }
+
+            // studio credit
+            Theme.CherryWordmark(spriteBatch, new Vector2(w - 230, h - 34), 14f, 0.85f);
 
             int endings = Scenes.Game.Settings.EndingsSeen.Count;
 
             if (endings > 0)
             {
-                Ui.Text(spriteBatch, font, $"Endings found: {endings}/3",
-                    new Vector2(20, h - 30), Color.Gray);
+                Ui.Text(spriteBatch, Theme.Mono, $"ENDINGS FOUND {endings}/3",
+                    new Vector2(20, h - 30), Theme.TextDim);
             }
         }
     }

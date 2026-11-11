@@ -19,7 +19,7 @@ namespace TheLostRobotStory.Core
 
         public float Size;
 
-        private float _gravity;
+        public float Gravity;
 
         private float _rotation;
 
@@ -59,7 +59,7 @@ namespace TheLostRobotStory.Core
 
 
 
-            _gravity =
+            Gravity =
                 80f +
                 (float)Random.Shared.NextDouble() * 120f;
 
@@ -107,7 +107,7 @@ namespace TheLostRobotStory.Core
 
 
 
-            Velocity.Y += _gravity * dt;
+            Velocity.Y += Gravity * dt;
 
 
 

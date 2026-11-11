@@ -41,6 +41,21 @@ namespace TheLostRobotStory.Entities
         public event Action Hurt;
         public event Action Died;
 
+        // feedback hooks for dust puffs / sounds (position = feet)
+        public event Action<Vector2> Jumped;
+        public event Action<Vector2> Landed;
+        public event Action<Vector2> Footstep;
+
+        public Vector2 Feet => new Vector2(position.X + size.X / 2f, position.Y + size.Y);
+
+        private float _stepTimer;
+        private float _landingAirTime;
+
+        // dash afterimages: where the sprite was, which frame, how faded
+        private readonly List<(Rectangle Destination, Rectangle Source, SpriteEffects Flip, float Life)> _ghosts = new();
+        private float _ghostTimer;
+        private const float GhostLife = 0.22f;
+
         // True only on the frame a melee swing starts
         public bool AttackStarted { get; private set; }
 
@@ -518,6 +533,7 @@ namespace TheLostRobotStory.Entities
                         0;
 
                     AudioManager.Play("jump");
+                    Jumped?.Invoke(Feet);
 
                     _jumpCut = false;
 
@@ -549,6 +565,7 @@ namespace TheLostRobotStory.Entities
                     _animation.Restart("jump");
 
                     AudioManager.Play("double_jump");
+                    Jumped?.Invoke(Feet);
 
                     _jumpCut = false;
 
@@ -1636,6 +1653,12 @@ namespace TheLostRobotStory.Entities
             {
                 Rectangle frame = _animation.CurrentFrame;
 
+                foreach (var ghost in _ghosts)
+                {
+                    float fade = ghost.Life / GhostLife;
+                    spriteBatch.Draw(TextureManager.Player, ghost.Destination, ghost.Source, Theme.AccentLight * (fade * 0.45f), 0f, Vector2.Zero, ghost.Flip, 0f);
+                }
+
                 spriteBatch.Draw(
                     TextureManager.Player,
                     SpriteDestination(frame),
@@ -1820,13 +1843,38 @@ namespace TheLostRobotStory.Entities
             else
                 state = "idle";
 
+            if (_grounded && _airTime > 0f)
+                _landingAirTime = _airTime;
+
             _airTime = _grounded ? 0f : _airTime + dt;
+
+            // footsteps while running on the ground
+            if (state == "run" && _grounded)
+            {
+                _stepTimer -= dt;
+
+                if (_stepTimer <= 0f)
+                {
+                    _stepTimer = 0.3f;
+                    Footstep?.Invoke(Feet);
+                }
+            }
+            else
+            {
+                _stepTimer = 0.08f;
+            }
+
+            UpdateGhosts(dt);
 
             _animation.Play(state);
 
             // squash when landing, stretch while in the air
             if (_grounded && !_wasGrounded)
             {
+                // only real landings, not stepping off a 1-pixel bump
+                if (_landingAirTime > 0.18f)
+                    Landed?.Invoke(Feet);
+
                 _landSquash = 0.12f;
             }
 
@@ -1938,6 +1986,35 @@ namespace TheLostRobotStory.Entities
             int y = (int)Math.Round(position.Y + size.Y - body.Bottom);
 
             return new Rectangle(x, y, frame.Width, frame.Height);
+        }
+
+        private void UpdateGhosts(float dt)
+        {
+            for (int i = _ghosts.Count - 1; i >= 0; i--)
+            {
+                var ghost = _ghosts[i];
+                ghost.Life -= dt;
+
+                if (ghost.Life <= 0f)
+                    _ghosts.RemoveAt(i);
+                else
+                    _ghosts[i] = ghost;
+            }
+
+            if (!IsDashing || TextureManager.Player == null || _animation.CurrentFrame == Rectangle.Empty)
+                return;
+
+            _ghostTimer -= dt;
+
+            if (_ghostTimer <= 0f)
+            {
+                _ghostTimer = 0.035f;
+
+                Rectangle frame = _animation.CurrentFrame;
+                SpriteEffects flip = FacingDirection == -1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
+                _ghosts.Add((SpriteDestination(frame), frame, flip, GhostLife));
+            }
         }
 
         // used when an area restarts: progress goes back to what it was on entry

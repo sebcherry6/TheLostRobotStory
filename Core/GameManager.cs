@@ -43,6 +43,12 @@ namespace TheLostRobotStory.Core
         private readonly PlayerData _playerData;
 
         private readonly HashSet<Enemy> _hitThisSwing = new();
+
+        // reused list for "tiles near this entity" queries (no per-frame allocations)
+        private readonly List<Rectangle> _nearSolids = new(64);
+
+        // enemies further than this from the player stop updating until you come back
+        private const float SleepDistance = 1500f;
         private readonly List<Enemy> _pendingSpawns = new();
 
         public GameManager(ParticleManager particles, List<Projectile> projectiles)
@@ -149,8 +155,10 @@ namespace TheLostRobotStory.Core
 
             UpdateConveyorPush();
 
-            Player.Update(gameTime, input, _projectiles, CurrentLevel._solids, CurrentLevel._movingPlatforms);
-            Player.ApplyCollision(CurrentLevel._solids, dt);
+            List<Rectangle> nearPlayer = NearSolids(Player.Bounds, 72);
+
+            Player.Update(gameTime, input, _projectiles, nearPlayer, CurrentLevel._movingPlatforms);
+            Player.ApplyCollision(NearSolids(Player.Bounds, 72), dt);
             Player.ApplyPlatformCollision(CurrentLevel._movingPlatforms);
 
             if (Player.AttackStarted)
@@ -338,7 +346,13 @@ namespace TheLostRobotStory.Core
             {
                 Enemy enemy = enemies[i];
 
-                enemy.Update(gameTime, CurrentLevel._solids, Player, _projectiles);
+                // off-screen regulars sleep; bosses and lockdown waves always run
+                bool asleep =
+                    !(enemy is Boss) && enemy.Tag != "ambush" &&
+                    Vector2.DistanceSquared(enemy.Center, Player.Center) > SleepDistance * SleepDistance;
+
+                if (!asleep)
+                    enemy.Update(gameTime, NearSolids(enemy.Bounds, enemy is Boss ? 96 : 64), Player, _projectiles);
 
                 // melee
                 if (!enemy.IsDead && !enemy.Despawned &&
@@ -425,7 +439,7 @@ namespace TheLostRobotStory.Core
             for (int i = _projectiles.Count - 1; i >= 0; i--)
             {
                 Projectile projectile = _projectiles[i];
-                projectile.Update(gameTime, CurrentLevel._solids);
+                projectile.Update(gameTime, NearSolids(projectile.Bounds, 32));
 
                 if (projectile.FromPlayer)
                 {
@@ -459,6 +473,12 @@ namespace TheLostRobotStory.Core
 
             foreach (var projectile in _projectiles)
                 projectile.Draw(spriteBatch);
+        }
+
+        private List<Rectangle> NearSolids(Rectangle area, int margin)
+        {
+            area.Inflate(margin, margin);
+            return CurrentLevel.SolidsAround(area, _nearSolids);
         }
 
         public void ClearLevelRequest()

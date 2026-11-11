@@ -110,3 +110,47 @@ Same layout as enemies: frames of the boss size, one row per animation.
 | guardian.png | 64x64 | walk | leap (0 rising ... 3 falling) | 0-1 wind-up, 1-2 charge, 2 shot, 3 landing |
 | warden.png | 40x64 | stalk | 0 wind-up, 1-3 charge, pounce by height | strike 0-3 per shot, 3 landing |
 | boss.png | 96x96 | hover | 0 rise, 1-2 dive, 3 stuck | 0-1 laser warning, 2 sweep / summon, 1 then 3 after a shot |
+
+## WebCherry branding - still missing
+Everything below is optional: the game runs without it and falls back to what it has.
+
+### Fonts (Content/Fonts)
+| File | Used for | Where to get it | Status |
+|---|---|---|---|
+| SpaceGrotesk-Bold.ttf | titles, chapter cards, splash | Google Fonts | **missing** |
+| Inter-Regular.otf | menus, dialogue, messages | included (OFL licence) | ready |
+| JetBrainsMono-Regular.ttf | HUD, objectives, speaker tags | jetbrains.com/lp/mono | **missing** |
+
+Once a font file is in `Content/Fonts`, add the matching `.spritefont` (Heading, Body or Mono)
+in the MGCB editor and set its TextureFormat to `Color`. The game picks it up on the next run.
+
+### Brand art (Content/Textures/Brand)
+| File | Size | Notes |
+|---|---|---|
+| webcherry_logo.png | ~256 px wide, transparent | Code Cherry mark for the splash screen (a drawn version is used until then) |
+| Icon.ico / Icon.bmp (project root) | 256 / 64 px | WC monogram for the window and taskbar icon |
+
+### Menu art (Content/Textures/Menu)
+| File | Notes |
+|---|---|
+| title.png | game logo in the brand style, replaces the text title on the main menu |
+| background.png | optional still image instead of the animated menu scene |
+
+### Per-area tilesets (Content/Textures)
+`tile_<level>.png` and `tile_top_<level>.png` (e.g. `tile_level4.png`) give an area its own
+walls and floors. Same layout as tile.png: a strip of 32x32 variations.
+
+### Sounds (Content/sfx) - currently silent or using a stand-in
+| File | Plays when |
+|---|---|
+| webcherry_sting.wav | studio splash screen |
+| land.wav | R-01 lands from a jump |
+| adapt.wav | PROTOTYPE G-0 adapts (uses nexus_blip) |
+| crusher.wav | a crusher slams (uses boss_slam) |
+| crumble.wav | a crumbling platform starts to give way (uses block) |
+| flame.wav | a flame vent ignites (uses laser_beam) |
+| m4_talk.wav | M-4 starts talking (uses terminal) |
+
+### README screenshots (docs)
+The level previews on the README are rendered from the map files. Real in-game captures
+(1280x720, with the HUD) would sell it better: save them as `docs/screenshot_1.png` and so on.

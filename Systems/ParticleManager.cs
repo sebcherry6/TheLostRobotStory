@@ -179,6 +179,46 @@ namespace TheLostRobotStory.Core
         // UPDATE
         // ==========================================
 
+        // little puff of floor dust (jumps, landings, footsteps)
+        public void SpawnDust(Vector2 feet, int count, Color color)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float side = (float)(Random.Shared.NextDouble() * 2 - 1);
+                Vector2 velocity = new Vector2(side * 70f, -10f - (float)Random.Shared.NextDouble() * 35f);
+
+                Particle dust = new Particle(feet + new Vector2(side * 6f, -2f), velocity, color, 0.45f)
+                {
+                    Gravity = -20f,
+                    MaxLife = 0.35f + (float)Random.Shared.NextDouble() * 0.25f
+                };
+
+                dust.Life = dust.MaxLife;
+                _particles.Add(dust);
+            }
+        }
+
+        // fast, small sparks that drop quickly (hits and destroyed machines)
+        public void SpawnSparks(Vector2 position, Color color, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (float)(Random.Shared.NextDouble() * MathHelper.TwoPi);
+                float speed = 140f + (float)Random.Shared.NextDouble() * 160f;
+
+                Particle spark = new Particle(position, new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle) - 0.4f) * speed, color, 0.35f)
+                {
+                    Gravity = 520f,
+                    MaxLife = 0.25f + (float)Random.Shared.NextDouble() * 0.3f
+                };
+
+                spark.Life = spark.MaxLife;
+                _particles.Add(spark);
+            }
+        }
+
+        public int Count => _particles.Count;
+
         public void Update(
             GameTime gameTime)
         {

@@ -21,6 +21,26 @@ namespace TheLostRobotStory
             Rect(spriteBatch, new Rectangle(rect.Right - thickness, rect.Y, thickness, rect.Height), color);
         }
 
+        public static void Line(SpriteBatch spriteBatch, Vector2 from, Vector2 to, Color color, float thickness = 1f)
+        {
+            Vector2 d = to - from;
+            float length = d.Length();
+
+            if (length < 0.01f)
+                return;
+
+            spriteBatch.Draw(
+                TextureManager.Pixel,
+                from,
+                null,
+                color,
+                (float)System.Math.Atan2(d.Y, d.X),
+                new Vector2(0f, 0.5f),
+                new Vector2(length, thickness),
+                SpriteEffects.None,
+                0f);
+        }
+
         public static void Text(SpriteBatch spriteBatch, SpriteFont font, string text, Vector2 position, Color color, float scale = 1f)
         {
             spriteBatch.DrawString(

@@ -52,6 +52,22 @@ namespace TheLostRobotStory.Scenes
         private float _escapeTimer = -1f;
         private bool _sealedDeath;
 
+        // -------- atmosphere --------
+        private float _lookAhead;
+        private float _objectiveTimer;
+        private Vector2 _lastCamera;
+
+        // dust motes drifting in front of the background (screen space)
+        private struct Mote
+        {
+            public Vector2 Position;
+            public Vector2 Velocity;
+            public float Depth;
+            public float Phase;
+        }
+
+        private readonly Mote[] _motes = new Mote[48];
+
         // -------- reboots (respawns) --------
         public const int MaxReboots = 3;
         private bool _restartPending;
@@ -113,6 +129,26 @@ namespace TheLostRobotStory.Scenes
             _gameManager.LoadFromSave(_save);
 
             Player.Hurt += OnPlayerHurt;
+
+            // little bits of feel: dust under R-01's feet
+            Player.Jumped += feet => _particles.SpawnDust(feet, 6, DustColor);
+            Player.Footstep += feet => _particles.SpawnDust(feet, 2, DustColor);
+            Player.Landed += feet =>
+            {
+                _particles.SpawnDust(feet, 10, DustColor);
+                AudioManager.Play("land", 0.5f);
+            };
+
+            for (int i = 0; i < _motes.Length; i++)
+            {
+                _motes[i] = new Mote
+                {
+                    Position = new Vector2(Random.Shared.Next(Scenes.ScreenWidth), Random.Shared.Next(Scenes.ScreenHeight)),
+                    Velocity = new Vector2((float)(Random.Shared.NextDouble() - 0.5) * 8f, -4f - (float)Random.Shared.NextDouble() * 8f),
+                    Depth = 0.2f + (float)Random.Shared.NextDouble() * 0.6f,
+                    Phase = (float)Random.Shared.NextDouble() * MathHelper.TwoPi
+                };
+            }
             Player.Died += OnPlayerDied;
 
             Boss.BossSlamEvent += OnBossSlam;
@@ -350,12 +386,24 @@ namespace TheLostRobotStory.Scenes
 
             UpdateTransition(dt);
 
-            _objectives = BuildObjectives();
-            UpdateObjectiveBanner(dt);
+            // the objective list only needs refreshing a few times a second
+            _objectiveTimer -= dt;
+
+            if (_objectiveTimer <= 0f)
+            {
+                _objectiveTimer = 0.15f;
+                _objectives = BuildObjectives();
+                UpdateObjectiveBanner(0.15f);
+            }
 
             _letterbox = Math.Max(0f, _letterbox - dt * 3f);
 
-            _camera.Follow(PlayerCenter, gameTime);
+            // look a little ahead of where R-01 is heading
+            float lead = Player.FacingDirection * (Math.Abs(Player.velocity.X) > 20f ? 80f : 40f);
+            _lookAhead = MathHelper.Lerp(_lookAhead, lead, Math.Min(1f, 2.2f * dt));
+
+            _camera.Follow(PlayerCenter + new Vector2(_lookAhead, -24f), gameTime);
+            UpdateMotes(dt);
             Sprites.Update(dt);
             _particles.Update(gameTime);
             UpdateShake(dt);
@@ -364,6 +412,7 @@ namespace TheLostRobotStory.Scenes
         private void UpdateTimers(float dt)
         {
             if (_messageTimer > 0) _messageTimer -= dt;
+            if (_bannerTimer > 0) _bannerTimer -= dt;
             if (_titleTimer > 0) _titleTimer -= dt;
             if (_saveIndicatorTimer > 0) _saveIndicatorTimer -= dt;
             if (_damageFlash > 0) _damageFlash -= dt;
@@ -825,8 +874,6 @@ namespace TheLostRobotStory.Scenes
         // "NEW OBJECTIVE" banner when the first open objective changes
         private void UpdateObjectiveBanner(float dt)
         {
-            if (_bannerTimer > 0)
-                _bannerTimer -= dt;
 
             string current = null;
 
@@ -993,6 +1040,9 @@ namespace TheLostRobotStory.Scenes
             AudioManager.Play("enemy_die");
             StartShake(0.1f, 2f);
             _hitStop = Math.Max(_hitStop, 0.05f);
+
+            _particles.SpawnSparks(enemy.Center, Theme.AccentLight, 14);
+            _particles.SpawnSparks(enemy.Center, Theme.Warning, 8);
         }
 
         private void OnHealthUpgradeCollected(string key)
@@ -1296,12 +1346,27 @@ namespace TheLostRobotStory.Scenes
             // ---------------- BACKGROUND ----------------
             DrawBackground(spriteBatch);
 
+            DrawMotes(spriteBatch, far: true);
+
             // ---------------- WORLD ----------------
+            Level.View = ViewRect(96);
+
             spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);
 
             _gameManager.Draw(spriteBatch);
             _particles.Draw(spriteBatch, TextureManager.Pixel);
 
+            spriteBatch.End();
+
+            // ---------------- LIGHT (additive glow) ----------------
+            spriteBatch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: cameraMatrix);
+            DrawLights(spriteBatch);
+            spriteBatch.End();
+
+            // ---------------- ATMOSPHERE ----------------
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+            DrawMotes(spriteBatch, far: false);
+            spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White);
             spriteBatch.End();
 
             // ---------------- SCREEN EFFECTS + UI ----------------
@@ -1310,7 +1375,7 @@ namespace TheLostRobotStory.Scenes
             if (_alarm)
             {
                 float pulse = 0.5f + 0.5f * (float)Math.Sin(now * 5.0);
-                Color alarm = Color.Red * (0.10f + 0.12f * pulse);
+                Color alarm = Theme.Accent * (0.10f + 0.14f * pulse);
                 Ui.Rect(spriteBatch, new Rectangle(0, 0, w, 24), alarm);
                 Ui.Rect(spriteBatch, new Rectangle(0, h - 24, w, 24), alarm);
                 Ui.Rect(spriteBatch, new Rectangle(0, 0, 24, h), alarm);
@@ -1333,29 +1398,48 @@ namespace TheLostRobotStory.Scenes
             if (_letterbox > 0)
             {
                 int bar = (int)(80 * _letterbox);
-                Ui.Rect(spriteBatch, new Rectangle(0, 0, w, bar), Color.Black);
-                Ui.Rect(spriteBatch, new Rectangle(0, h - bar, w, bar), Color.Black);
+                Ui.Rect(spriteBatch, new Rectangle(0, 0, w, bar), Theme.Background);
+                Ui.Rect(spriteBatch, new Rectangle(0, h - bar, w, bar), Theme.Background);
+                Ui.Rect(spriteBatch, new Rectangle(0, bar, w, 1), Theme.Accent * (0.5f * _letterbox));
+                Ui.Rect(spriteBatch, new Rectangle(0, h - bar - 1, w, 1), Theme.Accent * (0.5f * _letterbox));
             }
 
             if (_bannerTimer > 0 && _letterbox < 0.5f)
             {
                 float alpha = Math.Min(1f, _bannerTimer * 2f);
                 Vector2 size = font.MeasureString(Ui.Safe(_bannerText));
-                Ui.Rect(spriteBatch, new Rectangle((int)(w / 2f - size.X / 2f) - 14, 168, (int)size.X + 28, (int)size.Y + 10), Color.Black * 0.6f * alpha);
-                Ui.TextCentered(spriteBatch, font, _bannerText, w / 2f, 173, new Color(255, 210, 120) * alpha);
+                Rectangle banner = new Rectangle((int)(w / 2f - size.X / 2f) - 18, 166, (int)size.X + 36, (int)size.Y + 14);
+
+                Theme.Panel(spriteBatch, banner, Theme.AccentLight * alpha, 0.92f * alpha);
+                Ui.TextCentered(spriteBatch, font, _bannerText, w / 2f, 173, Theme.Text * alpha);
             }
 
             if (_messageTimer > 0)
-                Ui.TextCentered(spriteBatch, font, _messageText, w / 2f, 130, Color.White * Math.Min(1f, _messageTimer * 2f));
+            {
+                float alpha = Math.Min(1f, _messageTimer * 2f);
+                Ui.TextCentered(spriteBatch, font, _messageText, w / 2f + 1, 131, Color.Black * (0.7f * alpha));
+                Ui.TextCentered(spriteBatch, font, _messageText, w / 2f, 130, Theme.Text * alpha);
+            }
 
             if (_titleTimer > 0)
-                Ui.TextCentered(spriteBatch, font, _titleText, w / 2f, h * 0.3f, Color.Cyan * Math.Min(1f, _titleTimer), 2f);
+            {
+                float alpha = Math.Min(1f, _titleTimer);
+                Ui.TextCentered(spriteBatch, Theme.Heading, _titleText, w / 2f, h * 0.3f, Theme.Text * alpha, Theme.TitleScale(2f));
+                Theme.Divider(spriteBatch, w / 2f, h * 0.3f + Theme.Heading.LineSpacing * Theme.TitleScale(2f) + 8, 300, Theme.Accent * alpha);
+            }
 
             if (_saveIndicatorTimer > 0)
-                Ui.Text(spriteBatch, font, "Saving...", new Vector2(w - 110, h - 36), Color.LightGreen * Math.Min(1f, _saveIndicatorTimer * 2f));
+            {
+                // spinning square + label, bottom right
+                float alpha = Math.Min(1f, _saveIndicatorTimer * 2f);
+                Vector2 pivot = new Vector2(w - 132, h - 28);
+
+                spriteBatch.Draw(TextureManager.Pixel, pivot, null, Theme.Positive * alpha, (float)now * 6f, new Vector2(0.5f, 0.5f), 8f, SpriteEffects.None, 0f);
+                Ui.Text(spriteBatch, Theme.Mono, "SAVING...", new Vector2(w - 118, h - 36), Theme.Positive * alpha);
+            }
 
             if (_damageFlash > 0)
-                Ui.Rect(spriteBatch, Scenes.Screen, Color.Red * (_damageFlash * 0.5f));
+                Ui.Rect(spriteBatch, Scenes.Screen, Theme.Accent * (_damageFlash * 0.45f));
 
             // power surge: white flash that flickers out
             double surge = now - _surgeStart;
@@ -1368,12 +1452,14 @@ namespace TheLostRobotStory.Scenes
 
             if (_fade > 0)
             {
-                Ui.Rect(spriteBatch, Scenes.Screen, Color.Black * MathHelper.Clamp(_fade, 0f, 1f));
+                Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * MathHelper.Clamp(_fade, 0f, 1f));
 
                 if (_restarting)
                 {
-                    Ui.TextCentered(spriteBatch, font, "SYSTEM FAILURE", w / 2f, h * 0.4f, Color.Red * _fade, 3f);
-                    Ui.TextCentered(spriteBatch, font, "All reboots used. Restarting the area.", w / 2f, h * 0.4f + 60, Color.Gray * _fade);
+                    float scale = Theme.TitleScale(3f);
+                    Ui.TextCentered(spriteBatch, Theme.Heading, "SYSTEM FAILURE", w / 2f, h * 0.4f, Theme.Accent * _fade, scale);
+                    Theme.Divider(spriteBatch, w / 2f, h * 0.4f + Theme.Heading.LineSpacing * scale + 8, 360, Theme.Accent * _fade);
+                    Ui.TextCentered(spriteBatch, Theme.Mono, "ALL REBOOTS USED // RESTARTING AREA", w / 2f, h * 0.4f + Theme.Heading.LineSpacing * scale + 24, Theme.TextDim * _fade);
                 }
             }
 
@@ -1473,10 +1559,10 @@ namespace TheLostRobotStory.Scenes
             var rescue = RescueWaypoint();
 
             if (main.HasValue)
-                DrawWaypoint(spriteBatch, main.Value.Target, main.Value.Label, new Color(255, 210, 120), w, h);
+                DrawWaypoint(spriteBatch, main.Value.Target, main.Value.Label, Theme.AccentLight, w, h);
 
             if (rescue.HasValue)
-                DrawWaypoint(spriteBatch, rescue.Value.Target, rescue.Value.Label, new Color(255, 140, 60), w, h);
+                DrawWaypoint(spriteBatch, rescue.Value.Target, rescue.Value.Label, Theme.Warning, w, h);
         }
 
         private void DrawWaypoint(SpriteBatch spriteBatch, Vector2 world, string label, Color color, int w, int h)
@@ -1513,7 +1599,7 @@ namespace TheLostRobotStory.Scenes
             Vector2 edge = centre + dir * scale;
             float angle = (float)Math.Atan2(dir.Y, dir.X);
 
-            Ui.Rect(spriteBatch, new Rectangle((int)edge.X - 22, (int)edge.Y - 22, 44, 44), Color.Black * 0.35f);
+            Theme.Disc(spriteBatch, edge, 24f, Theme.Background * 0.7f);
             DrawArrowHead(spriteBatch, edge + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * 14f, angle, 14, color * pulse);
 
             string text = $"{label} {metres}m";
@@ -1550,6 +1636,167 @@ namespace TheLostRobotStory.Scenes
             }
         }
 
+        // =====================================================
+        // ATMOSPHERE
+        // =====================================================
+
+        private Color DustColor => Color.Lerp(Info.TileTint, Theme.Text, 0.35f) * 0.8f;
+
+        // world area on screen, padded a bit
+        private Rectangle ViewRect(int padding)
+        {
+            Vector2 cam = _camera.Position;
+            return new Rectangle((int)-cam.X - padding, (int)-cam.Y - padding, Scenes.ScreenWidth + padding * 2, Scenes.ScreenHeight + padding * 2);
+        }
+
+        private void UpdateMotes(float dt)
+        {
+            int w = Scenes.ScreenWidth;
+            int h = Scenes.ScreenHeight;
+
+            // motes drift on their own and slide a little with the camera for depth
+            Vector2 cameraDelta = _camera.Position - _lastCamera;
+            _lastCamera = _camera.Position;
+
+            if (cameraDelta.LengthSquared() > 200 * 200)
+                cameraDelta = Vector2.Zero; // level change / respawn jump
+
+            for (int i = 0; i < _motes.Length; i++)
+            {
+                Mote m = _motes[i];
+                m.Position += m.Velocity * dt + cameraDelta * m.Depth;
+                m.Phase += dt;
+
+                if (m.Position.X < -10) m.Position.X += w + 20;
+                if (m.Position.X > w + 10) m.Position.X -= w + 20;
+                if (m.Position.Y < -10) m.Position.Y += h + 20;
+                if (m.Position.Y > h + 10) m.Position.Y -= h + 20;
+
+                _motes[i] = m;
+            }
+        }
+
+        private void DrawMotes(SpriteBatch spriteBatch, bool far)
+        {
+            Color tint = Color.Lerp(Info.HazardTint, Theme.Text, 0.6f);
+            bool begun = false;
+
+            if (far)
+            {
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                begun = true;
+            }
+
+            foreach (Mote m in _motes)
+            {
+                // far layer = small and dim, near layer = a bit bigger
+                if ((m.Depth < 0.45f) != far)
+                    continue;
+
+                float twinkle = 0.5f + 0.5f * (float)Math.Sin(m.Phase * 2f);
+                int size = far ? 1 : 2;
+
+                Ui.Rect(spriteBatch, new Rectangle((int)m.Position.X, (int)m.Position.Y, size, size), tint * ((far ? 0.25f : 0.35f) * twinkle));
+            }
+
+            if (begun)
+                spriteBatch.End();
+        }
+
+        // =====================================================
+        // LIGHTS
+        // Soft additive glows on things that emit light. Cheap: one texture,
+        // only what's on screen.
+        // =====================================================
+
+        private void Light(SpriteBatch spriteBatch, Vector2 centre, float width, float height, Color color)
+        {
+            Rectangle area = new Rectangle((int)(centre.X - width / 2f), (int)(centre.Y - height / 2f), (int)width, (int)height);
+
+            if (Level.IsVisible(area))
+                spriteBatch.Draw(Theme.Glow, area, color);
+        }
+
+        private void DrawLights(SpriteBatch spriteBatch)
+        {
+            float t = (float)Clock.Elapsed.TotalSeconds;
+            float pulse = 0.8f + 0.2f * (float)Math.Sin(t * 3f);
+
+            // R-01's visor
+            Light(spriteBatch, Player.Center + new Vector2(Player.FacingDirection * 3, -8), 46, 46, Theme.Info * 0.18f);
+
+            foreach (Projectile p in _projectiles)
+            {
+                Color c =
+                    p.Kind == ProjectileKind.Wave ? Theme.Warning :
+                    p.FromPlayer ? new Color(255, 230, 120) :
+                    Theme.Accent;
+
+                Light(spriteBatch, p.Bounds.Center.ToVector2(), 48, 48, c * 0.45f);
+            }
+
+            foreach (LaserGate laser in Level._laserGates)
+            {
+                if (laser.IsActive)
+                    Light(spriteBatch, laser.Bounds.Center.ToVector2(), 56, laser.Bounds.Height + 40, Theme.Accent * 0.32f);
+            }
+
+            foreach (Acid acid in Level._acidPools)
+            {
+                if (acid.IsSurface)
+                    Light(spriteBatch, new Vector2(acid.Bounds.Center.X, acid.Bounds.Top), 72, 40, Info.HazardTint * 0.14f);
+            }
+
+            foreach (FlameVent vent in Level._flameVents)
+            {
+                if (vent.IsBurning)
+                    Light(spriteBatch, vent.Area.Center.ToVector2(), 90, 130, Theme.Warning * (0.4f * pulse));
+            }
+
+            foreach (DataFragment fragment in Level._fragments)
+            {
+                if (!fragment.Collected)
+                    Light(spriteBatch, fragment.Bounds.Center.ToVector2(), 90, 90, new Color(170, 110, 255) * (0.35f * pulse));
+            }
+
+            foreach (EvolutionCore core in Level._evolutionCores)
+            {
+                if (!core.Collected)
+                    Light(spriteBatch, core.Bounds.Center.ToVector2(), 100, 100, Theme.Info * (0.32f * pulse));
+            }
+
+            foreach (var cell in Level._collectibles)
+            {
+                if (!cell.IsCollected)
+                    Light(spriteBatch, cell.Bounds.Center.ToVector2(), 40, 40, Theme.Positive * 0.22f);
+            }
+
+            foreach (Terminal terminal in Level._terminals)
+                Light(spriteBatch, new Vector2(terminal.Bounds.Center.X, terminal.Bounds.Y + 12), 52, 40, (terminal.IsRead ? Theme.Info : Theme.Warning) * 0.18f);
+
+            foreach (Checkpoint checkpoint in Level._checkpoints)
+            {
+                if (checkpoint.Activated)
+                    Light(spriteBatch, checkpoint.Bounds.Center.ToVector2(), 70, 90, Theme.Info * (0.22f * pulse));
+            }
+
+            foreach (Door door in Level._doors)
+                Light(spriteBatch, door.Bounds.Center.ToVector2(), 110, 130, (door.CanOpen ? Theme.Positive : Theme.Accent) * 0.16f);
+
+            foreach (PowerSwitch powerSwitch in Level._switches)
+                Light(spriteBatch, new Vector2(powerSwitch.Bounds.X + 7, powerSwitch.Bounds.Y + 5), 26, 26, (powerSwitch.On ? Theme.Positive : Theme.Accent) * 0.4f);
+
+            if (Level.M4 != null)
+                Light(spriteBatch, Level.M4.Bounds.Center.ToVector2(), 44, 44, Theme.Warning * 0.2f);
+
+            // THE CORE's eye, brighter when it is angry
+            foreach (Enemy enemy in Level._enemies)
+            {
+                if (enemy is CoreBoss core && !core.IsDead)
+                    Light(spriteBatch, core.Center, 220, 220, Theme.Accent * ((0.18f + 0.08f * core.Phase) * pulse));
+            }
+        }
+
         private void DrawPrompt(SpriteBatch spriteBatch, int w, int h)
         {
             string prompt = null;
@@ -1577,8 +1824,9 @@ namespace TheLostRobotStory.Scenes
                 return;
 
             Vector2 size = Scenes.Font.MeasureString(Ui.Safe(prompt));
-            Ui.Rect(spriteBatch, new Rectangle((int)(w / 2f - size.X / 2f) - 12, h - 76, (int)size.X + 24, (int)size.Y + 12), Color.Black * 0.6f);
-            Ui.TextCentered(spriteBatch, Scenes.Font, prompt, w / 2f, h - 70, Color.White);
+            Rectangle box = new Rectangle((int)(w / 2f - size.X / 2f) - 16, h - 78, (int)size.X + 32, (int)size.Y + 14);
+            Theme.Panel(spriteBatch, box, Theme.Accent);
+            Ui.TextCentered(spriteBatch, Scenes.Font, prompt, w / 2f, h - 71, Theme.Text);
         }
 
         private void DrawEscapeTimer(SpriteBatch spriteBatch, int w)
@@ -1588,7 +1836,7 @@ namespace TheLostRobotStory.Scenes
 
             int seconds = (int)Math.Ceiling(_escapeTimer);
             string text = $"SECTOR SEALING  {seconds / 60:00}:{seconds % 60:00}";
-            Color color = _escapeTimer < 15 && (int)(_escapeTimer * 4) % 2 == 0 ? Color.White : Color.Red;
+            Color color = _escapeTimer < 15 && (int)(_escapeTimer * 4) % 2 == 0 ? Theme.Text : Theme.AccentLight;
 
             Ui.TextCentered(spriteBatch, Scenes.Font, text, w / 2f, 80, color, 1.5f);
         }
@@ -1606,13 +1854,14 @@ namespace TheLostRobotStory.Scenes
             float hp = MathHelper.Clamp((float)boss.Health / boss.MaxHealth, 0f, 1f);
             Rectangle front = new Rectangle(back.X, back.Y, (int)(barWidth * hp), back.Height);
 
-            Ui.TextCentered(spriteBatch, Scenes.Font, boss.Name, screenWidth / 2f, 8, Color.Red);
-            Ui.Rect(spriteBatch, back, Color.DarkRed * 0.6f);
-            Ui.Rect(spriteBatch, front, Color.Red);
-            Ui.Border(spriteBatch, back, Color.White * 0.5f, 1);
+            Ui.TextCentered(spriteBatch, Theme.Mono, "// " + boss.Name, screenWidth / 2f, 8, Theme.AccentLight);
+            Ui.Rect(spriteBatch, back, Theme.Surface * 0.9f);
+            Ui.Rect(spriteBatch, front, Theme.Accent);
+            Ui.Rect(spriteBatch, new Rectangle(front.X, front.Y, front.Width, 3), Theme.AccentLight);
+            Ui.Border(spriteBatch, back, Theme.Line, 1);
 
             if (!string.IsNullOrEmpty(boss.Status))
-                Ui.TextCentered(spriteBatch, Scenes.Font, boss.Status, screenWidth / 2f, 50, Color.Orange);
+                Ui.TextCentered(spriteBatch, Theme.Mono, boss.Status, screenWidth / 2f, 50, Theme.Warning);
         }
 
         // =====================================================
