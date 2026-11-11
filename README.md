@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/C%23-.NET%208-E33255?style=flat-square" alt=".NET 8">
+  <img src="https://img.shields.io/badge/C%23-.NET%2010-E33255?style=flat-square" alt=".NET 10">
   <img src="https://img.shields.io/badge/MonoGame-3.8-FF5575?style=flat-square" alt="MonoGame 3.8">
   <img src="https://img.shields.io/badge/genre-2D%20platformer-101115?style=flat-square" alt="2D platformer">
   <img src="https://img.shields.io/badge/status-in%20development-E8E9EF?style=flat-square" alt="In development">
@@ -106,7 +106,7 @@ Your progress saves automatically at charging stations, area changes and upgrade
 
 ### Building from source
 
-You'll need the [.NET 8 SDK](https://dotnet.microsoft.com/download). MonoGame and its content tools are restored automatically.
+You'll need the [.NET 10 SDK](https://dotnet.microsoft.com/download). MonoGame and its content tools are restored automatically.
 
 ```bash
 git clone <this repository>
@@ -134,8 +134,6 @@ docs/       images for this page
 
 Levels are plain text maps in `Content/Levels/`, one character per tile. `levels.json` controls titles, exit requirements, bosses and story triggers, and `Content/Story/story.json` holds every line of dialogue. Edit them and rebuild. No code changes needed.
 
-- **`LEVELS.md`**: the map legend, level settings and story events.
-- **`ASSETS.md`**: every texture, sound and sprite sheet layout the game understands.
 
 ---
 

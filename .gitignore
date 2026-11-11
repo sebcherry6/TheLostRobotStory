@@ -8,3 +8,7 @@ obj/
 *.exe
 Content/bin/
 Content/obj/
+crash.log
+ASSETS.md
+CHANGES.md
+Tools/
