@@ -34,7 +34,13 @@ namespace TheLostRobotStory.Core
             ["nexus_blip"] = 0.7f,
             ["boss_slam"] = 1.0f,
             ["boss_die"] = 1.0f,
-            ["evolve"] = 1.0f,
+                        ["evolve"] = 1.0f,
+            ["scrap"] = 0.5f,
+            ["land"] = 0.45f,
+            ["crate_push"] = 0.5f,
+            ["hack_rotate"] = 0.5f,
+            ["arcade_jump"] = 0.6f,
+            ["npc_talk"] = 0.6f,
         };
 
         // If a sound is missing, try this one instead
@@ -57,7 +63,39 @@ namespace TheLostRobotStory.Core
             ["relay_destroyed"] = "enemy_die",
             ["m4_talk"] = "terminal",
             ["crumble"] = "block",
-            ["flame"] = "laser_beam",
+                        ["flame"] = "laser_beam",
+
+            // side content - each one has its own .wav, these only kick in if one goes missing
+            ["wall_jump"] = "double_jump",
+            ["land"] = "ui_move",
+            ["tether"] = "switch",
+            ["tether_release"] = "ui_move",
+            ["crate_push"] = "block",
+            ["plate"] = "switch",
+            ["wall_break"] = "crumble",
+            ["scrap"] = "collect_crystal",
+            ["cache_open"] = "door_open",
+            ["item"] = "fragment",
+            ["keycard"] = "fragment",
+            ["npc_talk"] = "text_blip",
+            ["scan"] = "surge",
+            ["quest_start"] = "terminal",
+            ["quest_step"] = "checkpoint",
+            ["quest_done"] = "health_up",
+            ["hack_rotate"] = "ui_move",
+            ["hack_trace"] = "switch",
+            ["hack_success"] = "health_up",
+            ["hack_fail"] = "hurt",
+            ["calibrate_hit"] = "ui_select",
+            ["memory_0"] = "ui_move",
+            ["memory_1"] = "ui_move",
+            ["memory_2"] = "ui_move",
+            ["memory_3"] = "ui_move",
+            ["arcade_start"] = "ui_select",
+            ["arcade_jump"] = "jump",
+            ["arcade_over"] = "death",
+            ["upgrade"] = "evolve",
+            ["webcherry_sting"] = "ui_select",
         };
 
         // Music that falls back to another track until its own file exists
@@ -68,7 +106,8 @@ namespace TheLostRobotStory.Core
             ["boss_guardian"] = "boss",
             ["boss_warden"] = "boss",
             ["boss_warden_cameo"] = "boss",
-            ["boss_core"] = "boss",
+                        ["boss_core"] = "boss",
+            ["haven"] = "menu",
         };
 
         private static ContentManager _content;
@@ -112,7 +151,13 @@ namespace TheLostRobotStory.Core
             "collect_crystal", "health_up", "evolve", "checkpoint", "door_open", "terminal",
             "ui_move", "ui_select", "text_blip", "nexus_blip",
             "block", "adapt", "crusher", "switch", "fragment", "laser_beam",
-            "alarm", "surge", "relay_destroyed", "m4_talk", "crumble", "flame"
+                        "alarm", "surge", "relay_destroyed", "m4_talk", "crumble", "flame",
+            "wall_jump", "land", "tether", "tether_release", "crate_push", "plate", "wall_break",
+            "scrap", "cache_open", "item", "keycard", "npc_talk", "scan",
+            "quest_start", "quest_step", "quest_done",
+            "hack_rotate", "hack_trace", "hack_success", "hack_fail", "calibrate_hit",
+            "memory_0", "memory_1", "memory_2", "memory_3",
+            "arcade_start", "arcade_jump", "arcade_over", "upgrade", "webcherry_sting"
         };
 
         // Loads every sound once at startup so the first jump doesn't hitch
@@ -164,9 +209,83 @@ namespace TheLostRobotStory.Core
                 0f);
         }
 
+                // =====================================================
+        // AMBIENCE - a quiet looping bed under the music (hum, wind, drips)
+        // Content/sfx/amb_<atmosphere>.wav, quietly skipped if it isn't there
+        // =====================================================
+
+        private const float AmbientLevel = 0.35f;
+
+        private static SoundEffectInstance _ambient;
+        private static SoundEffectInstance _ambientOld;
+        private static string _ambientName;
+        private static float _ambientFade;
+
+        public static void PlayAmbient(string name)
+        {
+            if (_ambientName == name && _ambient != null)
+                return;
+
+            // the old loop fades out while the new one fades in
+            StopOldAmbient();
+            _ambientOld = _ambient;
+            _ambient = null;
+            _ambientName = name;
+            _ambientFade = 0f;
+
+            SoundEffect sound = GetSfx(name);
+            if (sound == null)
+                return;
+
+            _ambient = sound.CreateInstance();
+            _ambient.IsLooped = true;
+            _ambient.Volume = 0f;
+            _ambient.Play();
+        }
+
+        public static void StopAmbient()
+        {
+            StopOldAmbient();
+            _ambientOld = _ambient;
+            _ambient = null;
+            _ambientName = null;
+        }
+
+        private static void StopOldAmbient()
+        {
+            if (_ambientOld == null)
+                return;
+
+            _ambientOld.Stop();
+            _ambientOld.Dispose();
+            _ambientOld = null;
+        }
+
+        private static void UpdateAmbient(float dt)
+        {
+            float level = AmbientLevel * SfxVolume * (0.5f + 0.5f * _duck);
+
+            if (_ambient != null)
+            {
+                _ambientFade = Math.Min(1f, _ambientFade + dt * 0.6f);
+                _ambient.Volume = Math.Clamp(level * _ambientFade, 0f, 1f);
+            }
+
+            if (_ambientOld != null)
+            {
+                float v = _ambientOld.Volume - dt * 0.6f * AmbientLevel;
+
+                if (v <= 0.001f)
+                    StopOldAmbient();
+                else
+                    _ambientOld.Volume = Math.Clamp(v, 0f, 1f);
+            }
+        }
+
         // =====================================================
         // MUSIC
         // =====================================================
+
 
         public static void PlayMusic(string name, bool loop = true)
         {
@@ -226,7 +345,8 @@ namespace TheLostRobotStory.Core
             else if (_duck > _duckTarget)
                 _duck = Math.Max(_duckTarget, _duck - 3f * dt);
 
-            ApplyMusicVolume();
+                        ApplyMusicVolume();
+            UpdateAmbient(dt);
         }
 
         private static void StartSong()

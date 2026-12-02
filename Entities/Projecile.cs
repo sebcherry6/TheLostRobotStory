@@ -101,7 +101,7 @@ namespace TheLostRobotStory.Entities
 
         public bool HitEnemy(Enemy enemy)
         {
-            if (!FromPlayer || IsDead || enemy.IsDead || enemy.Despawned)
+            if (!FromPlayer || IsDead || enemy.IsDead || enemy.Despawned || enemy.IsFriendly)
                 return false;
 
             if (!PixelCollision.Overlaps(GetShape(), enemy.GetShape()))

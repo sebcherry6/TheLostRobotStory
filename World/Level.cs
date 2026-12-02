@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using TheLostRobotStory.Core;
 using TheLostRobotStory.Entities;
+using TheLostRobotStory.Story;
 
 namespace TheLostRobotStory.World
 {
@@ -23,6 +24,11 @@ namespace TheLostRobotStory.World
     //   M  moving platform (5 tiles right)    I  lift (5 tiles up)
     //   Q  crumbling platform   ^  spikes   f  flame vent (fire 3 tiles up)
     //   g  lockdown gate (open, seals during an ambush)
+    //   n  NPC (levels.json "npcs")   h  panel (levels.json "panels")
+    //   $  scrap cache   i  quest item (levels.json "items")   @  tether anchor
+    //   k  keycard (levels.json "keycards")   |  keycard door (levels.json "keyDoors")
+    //   b  bulkhead (opened by "unlock:n")   w  cracked wall   =  crate
+    //   _  pressure plate   !  pressure gate (open while every plate is pressed)
     //   1-9 story trigger zones
     public class Level
     {
@@ -47,6 +53,27 @@ namespace TheLostRobotStory.World
         public List<Vector2> _waveSpawns = new();
         public List<Spikes> _spikes = new();
         public List<FlameVent> _flameVents = new();
+
+        // ---- Haven / side content
+        public List<Npc> _npcs = new();
+        public List<Panel> _panels = new();
+        public List<ScrapBit> _scrap = new();
+        public List<ScrapCache> _caches = new();
+        public List<ItemPickup> _items = new();
+        public List<Keycard> _keycards = new();
+        public List<DynamicBlock> _blocks = new();
+        public List<Crate> _crates = new();
+        public List<PressurePlate> _plates = new();
+        public List<Vector2> _anchors = new();
+
+        // background decorations and ceiling lamps (lamps also cast light)
+        public readonly List<(Rectangle Dest, int Frame, string Sheet)> Props = new();
+        public readonly List<Vector2> Lamps = new();
+
+        // 0..1, how strongly hidden things show (raised by a scan pulse)
+        public float ScanReveal;
+
+        private readonly HashSet<Point> _blockCells = new();
 
         // lockdown gates ('g'): open until an ambush seals them
         public List<Rectangle> _gates = new();
@@ -194,6 +221,14 @@ namespace TheLostRobotStory.World
             int fragmentIndex = 0;
             int relayIndex = 0;
             int crusherIndex = 0;
+            int npcIndex = 0;
+            int panelIndex = 0;
+            int cacheIndex = 0;
+            int itemIndex = 0;
+            int keycardIndex = 0;
+
+            // tiles of blocks that open; joined into groups after the map is read
+            var blockTiles = new Dictionary<Point, BlockKind>();
 
             int width = 0;
 
@@ -287,6 +322,59 @@ namespace TheLostRobotStory.World
                             _gateCells.Add(new Point(x, y));
                             break;
 
+                        case 'n':
+                            {
+                                string id = npcIndex < Info.Npcs.Count ? Info.Npcs[npcIndex] : "citizen";
+                                _npcs.Add(new Npc(pos, id, QuestBook.GetNpc(id)));
+                                npcIndex++;
+                            }
+                            break;
+
+                        case 'h':
+                            {
+                                PanelDef def = panelIndex < Info.Panels.Count ? Info.Panels[panelIndex] : new PanelDef();
+                                _panels.Add(new Panel(pos, def, $"panel:{levelId}:{panelIndex}"));
+                                panelIndex++;
+                            }
+                            break;
+
+                        case '$':
+                            _caches.Add(new ScrapCache(pos, $"cache:{levelId}:{cacheIndex++}"));
+                            break;
+
+                        case 'i':
+                            {
+                                string type = itemIndex < Info.Items.Count ? Info.Items[itemIndex] : "part";
+                                _items.Add(new ItemPickup(pos, type, $"item:{levelId}:{itemIndex}"));
+                                itemIndex++;
+                            }
+                            break;
+
+                        case 'k':
+                            {
+                                string color = keycardIndex < Info.Keycards.Count ? Info.Keycards[keycardIndex] : "red";
+                                _keycards.Add(new Keycard(pos, color, $"key:{levelId}:{color}"));
+                                keycardIndex++;
+                            }
+                            break;
+
+                        case '@':
+                            _anchors.Add(pos + new Vector2(16, 16));
+                            break;
+
+                        case '=':
+                            _crates.Add(new Crate(pos));
+                            break;
+
+                        case '_':
+                            _plates.Add(new PressurePlate(pos));
+                            break;
+
+                        case 'b': blockTiles[new Point(x, y)] = BlockKind.Bulkhead; AddSolid(rect, x, y); break;
+                        case '|': blockTiles[new Point(x, y)] = BlockKind.KeyDoor; AddSolid(rect, x, y); break;
+                        case '!': blockTiles[new Point(x, y)] = BlockKind.PlateGate; AddSolid(rect, x, y); break;
+                        case 'w': blockTiles[new Point(x, y)] = BlockKind.Breakable; AddSolid(rect, x, y); break;
+
                         case 'f':
                             _flameVents.Add(new FlameVent(pos, _flameVents.Count * 0.9f));
                             break;
@@ -319,6 +407,9 @@ namespace TheLostRobotStory.World
             foreach (var (boss, cell) in bossCells)
                 boss.Arena = ComputeArena(cell);
 
+            BuildBlocks(blockTiles);
+            Decorate(lines);
+
             _tileTexture = TextureManager.Get("tile_" + levelId) ?? TextureManager.Tile;
             _tileTopTexture = TextureManager.Get("tile_top_" + levelId) ?? TextureManager.TileTop ?? _tileTexture;
 
@@ -334,6 +425,171 @@ namespace TheLostRobotStory.World
             foreach (Acid acid in _acidPools)
                 acid.IsSurface = !acidCells.Contains(new Point(acid.Bounds.X / TileSize, acid.Bounds.Y / TileSize - 1));
             Enemy.SolidQuery = IsSolidAt;
+        }
+
+// =====================================================
+        // BLOCKS THAT OPEN
+        // =====================================================
+
+        // joins touching tiles of the same kind into blocks, numbered in map order
+        private void BuildBlocks(Dictionary<Point, BlockKind> tiles)
+        {
+            var seen = new HashSet<Point>();
+            var counters = new Dictionary<BlockKind, int>();
+            int keyDoorIndex = 0;
+
+            List<Point> ordered = new(tiles.Keys);
+            ordered.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+
+            foreach (Point start in ordered)
+            {
+                if (seen.Contains(start))
+                    continue;
+
+                BlockKind kind = tiles[start];
+                counters.TryGetValue(kind, out int index);
+                counters[kind] = index + 1;
+
+                var block = new DynamicBlock { Kind = kind, Index = index };
+
+                if (kind == BlockKind.KeyDoor)
+                {
+                    block.ColorName = keyDoorIndex < Info.KeyDoors.Count ? Info.KeyDoors[keyDoorIndex] : "red";
+                    keyDoorIndex++;
+                }
+
+                // flood fill over neighbours of the same kind
+                var stack = new Stack<Point>();
+                stack.Push(start);
+                seen.Add(start);
+
+                while (stack.Count > 0)
+                {
+                    Point c = stack.Pop();
+                    block.Cells.Add(c);
+                    _blockCells.Add(c);
+
+                    foreach (Point n in new[] { new Point(c.X + 1, c.Y), new Point(c.X - 1, c.Y), new Point(c.X, c.Y + 1), new Point(c.X, c.Y - 1) })
+                    {
+                        if (!seen.Contains(n) && tiles.TryGetValue(n, out BlockKind k) && k == kind)
+                        {
+                            seen.Add(n);
+                            stack.Push(n);
+                        }
+                    }
+                }
+
+                _blocks.Add(block);
+            }
+        }
+
+        public void SetBlockOpen(DynamicBlock block, bool open)
+        {
+            if (block.Open == open)
+                return;
+
+            block.Open = open;
+
+            foreach (Point c in block.Cells)
+            {
+                Rectangle rect = new Rectangle(c.X * TileSize, c.Y * TileSize, TileSize, TileSize);
+
+                if (open)
+                {
+                    _solids.Remove(rect);
+                    _solidCells.Remove(c);
+                }
+                else
+                {
+                    _solids.Add(rect);
+                    _solidCells.Add(c);
+                }
+            }
+        }
+
+        public DynamicBlock FindBlock(BlockKind kind, int index) =>
+            _blocks.Find(b => b.Kind == kind && b.Index == index);
+
+        // =====================================================
+        // DECORATIONS
+        // Props are placed on empty floor, wall and ceiling cells using a
+        // stable hash, so every play-through looks the same. They never sit
+        // on a tile that holds an object. Sheets: Textures/props_<atmosphere>.png
+        // (32x32 frames), lamp.png (16x16), wall_pipe.png (8x32).
+        // =====================================================
+
+        private void Decorate(string[] map)
+        {
+            string sheet = "props_" + (string.IsNullOrEmpty(Info.Atmosphere) ? "factory" : Info.Atmosphere);
+            Texture2D props = TextureManager.Get(sheet);
+            int propFrames = props != null ? Math.Max(1, props.Width / 32) : 0;
+
+            char At(int x, int y) => y >= 0 && y < map.Length && x >= 0 && x < map[y].Length ? map[y][x] : '#';
+            bool Empty(int x, int y) => At(x, y) == '.';
+            bool Solid(int x, int y) => At(x, y) == '#';
+
+            for (int y = 1; y < map.Length - 1; y++)
+            {
+                for (int x = 1; x < map[y].Length - 1; x++)
+                {
+                    if (!Empty(x, y))
+                        continue;
+
+                    int hash = Sprites.CellHash(x * 7 + 3, y * 13 + 1);
+
+                    // standing props: open floor with room on both sides
+                    if (propFrames > 0 && Solid(x, y + 1) && Empty(x - 1, y) && Empty(x + 1, y) && Empty(x, y - 1) && hash % 9 == 0)
+                    {
+                        Props.Add((new Rectangle(x * TileSize, y * TileSize, TileSize, TileSize), hash / 9 % propFrames, sheet));
+                        continue;
+                    }
+
+                    // ceiling lamps
+                    if (Solid(x, y - 1) && Empty(x, y + 1) && hash % 11 == 1)
+                    {
+                        Props.Add((new Rectangle(x * TileSize + 8, y * TileSize, 16, 16), 0, "lamp"));
+                        Lamps.Add(new Vector2(x * TileSize + 16, y * TileSize + 14));
+                        continue;
+                    }
+
+                    // pipes running down walls
+                    if ((Solid(x - 1, y) || Solid(x + 1, y)) && hash % 7 == 2)
+                    {
+                        int px = Solid(x - 1, y) ? x * TileSize : x * TileSize + TileSize - 8;
+                        Props.Add((new Rectangle(px, y * TileSize, 8, TileSize), 0, "wall_pipe"));
+                    }
+                }
+            }
+        }
+
+        private void DrawProps(SpriteBatch spriteBatch)
+        {
+            foreach (var (dest, frame, sheetName) in Props)
+            {
+                if (!IsVisible(dest))
+                    continue;
+
+                Texture2D texture = TextureManager.Get(sheetName);
+
+                if (texture != null)
+                {
+                    int w = Math.Min(texture.Width, dest.Width);
+                    spriteBatch.Draw(texture, dest, Sprites.FrameRect(texture, frame, w), new Color(200, 200, 210));
+                    continue;
+                }
+
+                // no art: lamps and pipes still get a simple shape, props are skipped
+                if (sheetName == "lamp")
+                {
+                    spriteBatch.Draw(TextureManager.Pixel, new Rectangle(dest.Center.X - 1, dest.Y, 2, 8), new Color(60, 62, 72));
+                    spriteBatch.Draw(TextureManager.Pixel, new Rectangle(dest.X + 2, dest.Y + 8, 12, 5), new Color(70, 72, 84));
+                    spriteBatch.Draw(TextureManager.Pixel, new Rectangle(dest.X + 4, dest.Y + 12, 8, 2), Theme.Warning);
+                }
+                else if (sheetName == "wall_pipe")
+                {
+                    spriteBatch.Draw(TextureManager.Pixel, new Rectangle(dest.X + 2, dest.Y, 4, dest.Height), new Color(64, 68, 80));
+                }
+            }
         }
 
         // Seal (or open) every gate within radius of a point
@@ -433,7 +689,23 @@ namespace TheLostRobotStory.World
 
         public void Draw(SpriteBatch spriteBatch)
         {
+            DrawProps(spriteBatch);
             DrawSolids(spriteBatch);
+
+            float t = Sprites.Time;
+
+            foreach (DynamicBlock block in _blocks)
+                if (IsVisible(block.Bounds)) block.Draw(spriteBatch, ScanReveal, t);
+
+            foreach (PressurePlate plate in _plates) if (IsVisible(plate.Bounds)) plate.Draw(spriteBatch);
+            foreach (Vector2 anchor in _anchors) AnchorDrawer.Draw(spriteBatch, anchor, AnchorInRange(anchor), t);
+            foreach (ScrapCache cache in _caches) if (IsVisible(cache.Bounds)) cache.Draw(spriteBatch, CacheReveal(cache));
+            foreach (Panel panel in _panels) if (IsVisible(panel.Bounds)) panel.Draw(spriteBatch);
+            foreach (ItemPickup item in _items) if (IsVisible(item.Bounds)) item.Draw(spriteBatch);
+            foreach (Keycard card in _keycards) if (IsVisible(card.Bounds)) card.Draw(spriteBatch);
+            foreach (Crate crate in _crates) if (IsVisible(crate.Bounds)) crate.Draw(spriteBatch);
+            foreach (Npc npc in _npcs) if (IsVisible(npc.Bounds)) npc.Draw(spriteBatch);
+            foreach (ScrapBit bit in _scrap) bit.Draw(spriteBatch);
 
             // only what's on screen (levels have thousands of objects and tiles)
             foreach (Conveyor conveyor in _conveyors)
@@ -473,6 +745,21 @@ namespace TheLostRobotStory.World
 
         // tile.png     : strip of 32x32 variations (picked per cell)
         // tile_top.png : same, used where the tile has open air above it
+// set by GameManager each frame so anchors light up when the tether could reach them
+        public Vector2 PlayerCenter;
+        public bool PlayerCanTether;
+
+        private bool AnchorInRange(Vector2 anchor) =>
+            PlayerCanTether && Vector2.Distance(anchor, PlayerCenter) < 240f && anchor.Y < PlayerCenter.Y + 8;
+
+        // caches show faintly, clearly when close, and brightly during a scan
+        private float CacheReveal(ScrapCache cache)
+        {
+            float distance = Vector2.Distance(cache.Bounds.Center.ToVector2(), PlayerCenter);
+            float near = MathHelper.Clamp(1f - (distance - 48f) / 96f, 0f, 0.6f);
+            return Math.Max(near, ScanReveal);
+        }
+
         private void DrawSolids(SpriteBatch spriteBatch)
         {
             Color baseColor = Info.TileTint;
@@ -497,7 +784,7 @@ namespace TheLostRobotStory.World
                     Point cell = new Point(cx, cy);
 
                     // closed gates are solid but draw themselves
-                    if (!_solidCells.Contains(cell) || _gateCells.Contains(cell))
+                    if (!_solidCells.Contains(cell) || _gateCells.Contains(cell) || _blockCells.Contains(cell))
                         continue;
 
                     Rectangle tile = new Rectangle(cx * TileSize, cy * TileSize, TileSize, TileSize);

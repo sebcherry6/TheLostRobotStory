@@ -94,6 +94,26 @@ namespace TheLostRobotStory.Core
         public bool DashPressed() =>
             KeyPressed(Keys.L) || KeyPressed(Keys.LeftShift) || ButtonPressed(Buttons.RightShoulder);
 
+        // mag-tether: latch onto an anchor (press again to let go)
+        public bool TetherPressed() =>
+            KeyPressed(Keys.I) || KeyPressed(Keys.U) || ButtonPressed(Buttons.LeftShoulder);
+
+        // scan pulse: shows hidden caches and cracked walls
+        public bool ScanPressed() =>
+            KeyPressed(Keys.Q) || ButtonPressed(Buttons.LeftTrigger);
+
+        public bool JournalPressed() =>
+            KeyPressed(Keys.Tab) || ButtonPressed(Buttons.Back);
+
+        // held directions (reeling the tether in and out)
+        public bool UpHeld() =>
+            IsKeyDown(Keys.W) || IsKeyDown(Keys.Up) || ButtonDown(Buttons.DPadUp) ||
+            (CurrentPad.IsConnected && CurrentPad.ThumbSticks.Left.Y > StickThreshold);
+
+        public bool DownHeld() =>
+            IsKeyDown(Keys.S) || IsKeyDown(Keys.Down) || ButtonDown(Buttons.DPadDown) ||
+            (CurrentPad.IsConnected && CurrentPad.ThumbSticks.Left.Y < -StickThreshold);
+
         public bool InteractPressed() =>
             KeyPressed(Keys.E) || ButtonPressed(Buttons.B);
 

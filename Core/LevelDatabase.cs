@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Xna.Framework;
+using TheLostRobotStory.World;
 
 namespace TheLostRobotStory.Core
 {
@@ -60,6 +61,19 @@ namespace TheLostRobotStory.Core
 
         // actions run every time the level starts (e.g. "alarm")
         public List<string> StartActions { get; set; } = new();
+
+        // ---- Haven / side content (each list is matched to its map tiles in map order)
+        public List<string> Npcs { get; set; } = new();
+        public List<PanelDef> Panels { get; set; } = new();
+        public List<string> Items { get; set; } = new();
+        public List<string> Keycards { get; set; } = new();
+        public List<string> KeyDoors { get; set; } = new();
+
+        // background mood: factory, tunnels, lab, furnace, bay, core, haven
+        public string Atmosphere { get; set; } = "factory";
+
+        // the hub: its exit goes to the next story area instead of "next"
+        public bool IsHub { get; set; }
 
         // trigger number ("1".."9") -> actions run every time it is entered
         public Dictionary<string, List<string>> Triggers { get; set; } = new();

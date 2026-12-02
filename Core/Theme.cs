@@ -34,6 +34,9 @@ namespace TheLostRobotStory.Core
         public static Texture2D Circle { get; private set; }
         public static Texture2D Glow { get; private set; }
         public static Texture2D Vignette { get; private set; }
+        public static Texture2D Ring { get; private set; }
+        public static Texture2D Noise { get; private set; }
+        public static Texture2D Scanlines { get; private set; }
 
         public static void Initialize(GraphicsDevice device, SpriteFont body, SpriteFont heading, SpriteFont mono)
         {
@@ -45,6 +48,9 @@ namespace TheLostRobotStory.Core
             Circle = MakeCircle(device, 64);
             Glow = MakeGlow(device, 64);
             Vignette = MakeVignette(device, 320, 180);
+            Ring = MakeRing(device, 128);
+            Noise = MakeNoise(device, 256);
+            Scanlines = MakeScanlines(device);
         }
 
         // Big titles: the pixel fallback font has to be scaled up, the real heading font doesn't.
@@ -187,6 +193,52 @@ namespace TheLostRobotStory.Core
 
             Texture2D texture = new Texture2D(device, size, size);
             texture.SetData(data);
+            return texture;
+        }
+
+        // thin soft circle for shockwaves and scan pulses
+        private static Texture2D MakeRing(GraphicsDevice device, int size)
+        {
+            Color[] data = new Color[size * size];
+            float r = size / 2f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r)) / r;
+                    float a = MathHelper.Clamp(1f - Math.Abs(d - 0.9f) / 0.1f, 0f, 1f);
+                    data[y * size + x] = Color.White * (a * a);
+                }
+            }
+
+            Texture2D texture = new Texture2D(device, size, size);
+            texture.SetData(data);
+            return texture;
+        }
+
+        // random grey speckles, tiled and shifted every frame for film grain
+        private static Texture2D MakeNoise(GraphicsDevice device, int size)
+        {
+            Color[] data = new Color[size * size];
+            Random random = new Random(1337);
+
+            for (int i = 0; i < data.Length; i++)
+            {
+                int v = random.Next(256);
+                data[i] = new Color(v, v, v, 255);
+            }
+
+            Texture2D texture = new Texture2D(device, size, size);
+            texture.SetData(data);
+            return texture;
+        }
+
+        // one dark row, one clear row - tiled down the screen
+        private static Texture2D MakeScanlines(GraphicsDevice device)
+        {
+            Texture2D texture = new Texture2D(device, 1, 2);
+            texture.SetData(new[] { new Color(0, 0, 0, 255), Color.Transparent });
             return texture;
         }
 

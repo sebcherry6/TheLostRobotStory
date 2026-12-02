@@ -419,7 +419,7 @@ namespace TheLostRobotStory.Scenes
 
             if (endings > 0)
             {
-                Ui.Text(spriteBatch, Theme.Mono, $"ENDINGS FOUND {endings}/3",
+                Ui.Text(spriteBatch, Theme.Mono, $"EPILOGUES SEEN {endings}",
                     new Vector2(20, h - 30), Theme.TextDim);
             }
         }
@@ -442,6 +442,7 @@ namespace TheLostRobotStory.Scenes
             Title = "PAUSED";
 
             Add("Resume", () => Scenes.Pop());
+            Add("Journal", () => _game.OpenJournal());
             Add("Options", () => Scenes.Push(new OptionsScene()));
             Add("Save and quit to menu", () =>
             {
@@ -499,6 +500,10 @@ namespace TheLostRobotStory.Scenes
                 () => "Fullscreen: " + (Settings.Fullscreen ? "On" : "Off"),
                 () => Settings.Fullscreen = !Settings.Fullscreen,
                 dir => Settings.Fullscreen = !Settings.Fullscreen);
+            AddDynamic(
+                () => "Screen effects: " + (Settings.ScreenEffects ? "On" : "Off"),
+                () => Settings.ScreenEffects = !Settings.ScreenEffects,
+                dir => Settings.ScreenEffects = !Settings.ScreenEffects);
 
             Add("Back", Close);
         }

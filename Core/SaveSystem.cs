@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -34,10 +34,68 @@ namespace TheLostRobotStory.Core
         // progress when the current area was entered (used to restart it)
         public LevelStartState LevelStart { get; set; }
 
+        // ---- Haven / side content ----
+
+        // scrap is the currency the free machines trade in
+        public int Scrap { get; set; }
+
+        // things R-01 carries: "item:<level>:<n>" placements -> item type in ItemTypes
+        public List<string> Items { get; set; } = new();
+        public Dictionary<string, string> ItemTypes { get; set; } = new();
+
+        // quest id -> progress
+        public Dictionary<string, QuestState> Quests { get; set; } = new();
+
+        // workbench upgrade id -> level bought
+        public Dictionary<string, int> Upgrades { get; set; } = new();
+
+        // how many machines R-01 has helped wake up so far
+        public int MachinesFreed { get; set; }
+
+        // best score on the Haven arcade cabinet
+        public int ArcadeBest { get; set; }
+
         public double PlayTimeSeconds { get; set; }
         public DateTime SavedAt { get; set; }
 
         public static SaveData NewGame() => new SaveData();
+
+        public bool HasItemType(string type, int count = 1)
+        {
+            int found = 0;
+
+            foreach (string key in Items)
+            {
+                if (ItemTypes.TryGetValue(key, out string t) && t == type)
+                    found++;
+            }
+
+            return found >= count;
+        }
+
+        public int CountItemType(string type)
+        {
+            int found = 0;
+
+            foreach (string key in Items)
+            {
+                if (ItemTypes.TryGetValue(key, out string t) && t == type)
+                    found++;
+            }
+
+            return found;
+        }
+
+        public int UpgradeLevel(string id) => Upgrades.TryGetValue(id, out int level) ? level : 0;
+    }
+
+    public enum QuestStatus { Active, Done }
+
+    public class QuestState
+    {
+        public QuestStatus Status { get; set; }
+        public int Step { get; set; }
+        public int Count { get; set; }
     }
 
     public class LevelStartState
@@ -47,6 +105,13 @@ namespace TheLostRobotStory.Core
         public List<string> CollectedItems { get; set; } = new();
         public List<string> Flags { get; set; } = new();
         public List<string> SeenStoryEvents { get; set; } = new();
+
+        // side-content state also rolls back when an area restarts
+        public int Scrap { get; set; }
+        public List<string> Items { get; set; } = new();
+        public Dictionary<string, string> ItemTypes { get; set; } = new();
+        public Dictionary<string, QuestState> Quests { get; set; } = new();
+        public int MachinesFreed { get; set; }
     }
 
     // Options + meta progress shared by every save slot
@@ -55,6 +120,9 @@ namespace TheLostRobotStory.Core
         public float MusicVolume { get; set; } = 0.6f;
         public float SfxVolume { get; set; } = 0.8f;
         public bool Fullscreen { get; set; }
+
+        // film grain, scanlines and the glitch effect when R-01 gets hit
+        public bool ScreenEffects { get; set; } = true;
         public List<string> EndingsSeen { get; set; } = new();
     }
 

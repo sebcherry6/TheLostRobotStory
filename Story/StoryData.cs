@@ -14,6 +14,9 @@ namespace TheLostRobotStory.Story
         // optional gameplay action run when the line appears (see GameplayScene.RunAction)
         public string Action { get; set; } = "";
 
+        // optional answers shown under the line; picking one runs its action
+        public List<DialogueChoice> Choices { get; set; } = new();
+
         public DialogueLine() { }
 
         public DialogueLine(string speaker, string text)
@@ -21,6 +24,14 @@ namespace TheLostRobotStory.Story
             Speaker = speaker;
             Text = text;
         }
+    }
+
+        public class DialogueChoice
+    {
+        public string Text { get; set; } = "";
+
+        // one or more actions separated by ';' (see GameplayScene.RunAction)
+        public string Action { get; set; } = "";
     }
 
     public class LogEntry

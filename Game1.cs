@@ -47,6 +47,7 @@ namespace TheLostRobotStory
             AudioManager.Initialize(Content);
             AudioManager.Preload();
             StoryData.Load();
+            QuestBook.Load();
             LevelDatabase.Load();
 
             ApplySettings(SaveSystem.LoadSettings());

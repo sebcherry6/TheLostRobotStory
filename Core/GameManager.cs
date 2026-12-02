@@ -37,6 +37,16 @@ namespace TheLostRobotStory.Core
         public event Action<Boss> BossDefeated;
         public event Action<Boss> BossDespawned;
 
+        // side content
+        public event Action<int> ScrapCollected;
+        public event Action<ItemPickup> ItemCollected;
+        public event Action<Keycard> KeycardCollected;
+        public event Action<ScrapCache> CacheOpened;
+        public event Action<DynamicBlock> BlockOpened;
+
+        public Npc NearNpc { get; private set; }
+        public Panel NearPanel { get; private set; }
+
         private readonly WorldManager _worldManager;
         private readonly ParticleManager _particles;
         private readonly List<Projectile> _projectiles;
@@ -136,6 +146,29 @@ namespace TheLostRobotStory.Core
             }
 
             UpdateMachines();
+
+            foreach (ItemPickup item in CurrentLevel._items)
+                item.Collected = Save.Items.Contains(item.Key);
+
+            foreach (Keycard card in CurrentLevel._keycards)
+                card.Collected = Save.Items.Contains(card.Key);
+
+            foreach (ScrapCache cache in CurrentLevel._caches)
+                cache.Opened = Save.CollectedItems.Contains(cache.Key);
+
+            foreach (Panel panel in CurrentLevel._panels)
+                panel.Done = Save.CollectedItems.Contains(panel.Key);
+
+            foreach (DynamicBlock block in CurrentLevel._blocks)
+            {
+                if (block.Kind != BlockKind.PlateGate && Save.CollectedItems.Contains(block.SaveKey(Info.Id)))
+                {
+                    CurrentLevel.SetBlockOpen(block, true);
+                    block.OpenAmount = 1f;
+                }
+            }
+
+            Player.Anchors = CurrentLevel._anchors;
         }
 
         public string HealthUpgradeKey(int index) => CurrentLevel.CurrentLevelName + ":hp" + index;
@@ -156,9 +189,18 @@ namespace TheLostRobotStory.Core
             UpdateConveyorPush();
 
             List<Rectangle> nearPlayer = NearSolids(Player.Bounds, 72);
+            AddCrates(nearPlayer);
 
             Player.Update(gameTime, input, _projectiles, nearPlayer, CurrentLevel._movingPlatforms);
-            Player.ApplyCollision(NearSolids(Player.Bounds, 72), dt);
+
+            List<Rectangle> collide = NearSolids(Player.Bounds, 72);
+            AddCrates(collide);
+            Player.ApplyCollision(collide, dt);
+
+            UpdateCrates(input, dt);
+            UpdatePlates();
+            UpdateBlocks(dt);
+            UpdateSideContent(dt);
             Player.ApplyPlatformCollision(CurrentLevel._movingPlatforms);
 
             if (Player.AttackStarted)
@@ -341,6 +383,7 @@ namespace TheLostRobotStory.Core
         private void UpdateEnemies(GameTime gameTime)
         {
             List<Enemy> enemies = CurrentLevel._enemies;
+            Enemy.All = enemies;
 
             for (int i = enemies.Count - 1; i >= 0; i--)
             {
@@ -360,7 +403,7 @@ namespace TheLostRobotStory.Core
                     _hitThisSwing.Add(enemy))
                 {
                     int side = Player.Center.X < enemy.Center.X ? -1 : 1;
-                    bool landed = enemy.TakeHit(1, false, side);
+                    bool landed = enemy.TakeHit(Player.MeleeDamage, false, side);
 
                     _particles.SpawnExplosion(enemy.Center, landed ? Color.Orange : Color.White);
                 }
@@ -386,6 +429,7 @@ namespace TheLostRobotStory.Core
 
                     EnemyKilled?.Invoke(enemy);
                     _particles.SpawnExplosion(enemy.Center, Color.Red);
+                    DropScrap(enemy);
                     enemies.RemoveAt(i);
                 }
                 else if (enemy.Despawned)
@@ -473,6 +517,285 @@ namespace TheLostRobotStory.Core
 
             foreach (var projectile in _projectiles)
                 projectile.Draw(spriteBatch);
+        }
+
+// =====================================================
+        // SIDE CONTENT
+        // =====================================================
+
+        private void AddCrates(List<Rectangle> solids)
+        {
+            foreach (Crate crate in CurrentLevel._crates)
+            {
+                if (Vector2.DistanceSquared(crate.Position, Player.position) < 160 * 160)
+                    solids.Add(crate.Bounds);
+            }
+        }
+
+        // R-01 pushes a crate by walking into its side while both are on the ground
+        private void UpdateCrates(InputManager input, float dt)
+        {
+            foreach (Crate crate in CurrentLevel._crates)
+            {
+                crate.Update(dt, NearSolids(crate.Bounds, 40));
+
+                Rectangle p = Player.Bounds;
+                Rectangle c = crate.Bounds;
+                bool overlapY = p.Bottom > c.Top + 6 && p.Top < c.Bottom - 2;
+
+                if (!overlapY)
+                    continue;
+
+                int direction = 0;
+
+                if (input.Right() && Math.Abs(p.Right - c.Left) <= 2) direction = 1;
+                if (input.Left() && Math.Abs(p.Left - c.Right) <= 2) direction = -1;
+
+                if (direction == 0)
+                    continue;
+
+                List<Rectangle> around = NearSolids(crate.Bounds, 40);
+
+                // other crates block a push too
+                foreach (Crate other in CurrentLevel._crates)
+                {
+                    if (other != crate)
+                        around.Add(other.Bounds);
+                }
+
+                if (Math.Abs(crate.TryPush(direction * 85f * dt, around)) > 0.01f)
+                    AudioManager.Play("crate_push", 0.35f, 0.15f);
+            }
+        }
+
+        // every plate pressed -> pressure gates open
+        private void UpdatePlates()
+        {
+            if (CurrentLevel._plates.Count == 0)
+                return;
+
+            bool all = true;
+
+            foreach (PressurePlate plate in CurrentLevel._plates)
+            {
+                bool pressed = plate.TriggerArea.Intersects(Player.Bounds);
+
+                foreach (Crate crate in CurrentLevel._crates)
+                    pressed |= plate.TriggerArea.Intersects(crate.Bounds);
+
+                if (pressed && !plate.Pressed)
+                    AudioManager.Play("plate", 0.6f);
+
+                plate.Pressed = pressed;
+                all &= pressed;
+            }
+
+            foreach (DynamicBlock block in CurrentLevel._blocks)
+            {
+                if (block.Kind != BlockKind.PlateGate || block.Open == all)
+                    continue;
+
+                // never shut a gate on top of R-01 or a crate
+                if (!all && (block.Bounds.Intersects(Player.Bounds) || CurrentLevel._crates.Exists(c => block.Bounds.Intersects(c.Bounds))))
+                    continue;
+
+                CurrentLevel.SetBlockOpen(block, all);
+                AudioManager.Play(all ? "door_open" : "block", 0.7f);
+            }
+        }
+
+        private void UpdateBlocks(float dt)
+        {
+            string levelId = Info.Id;
+
+            foreach (DynamicBlock block in CurrentLevel._blocks)
+            {
+                block.Update(dt);
+
+                if (block.Open)
+                    continue;
+
+                switch (block.Kind)
+                {
+                    case BlockKind.KeyDoor:
+                        {
+                            Rectangle near = block.Bounds;
+                            near.Inflate(28, 0);
+
+                            if (near.Intersects(Player.Bounds) && Save.Items.Contains($"key:{levelId}:{block.ColorName}"))
+                                OpenBlock(block, "keycard");
+                        }
+                        break;
+
+                    case BlockKind.Breakable:
+                        {
+                            Rectangle touch = Player.Bounds;
+                            touch.Inflate(4, 0);
+
+                            bool struck = !Player.AttackHitbox.IsEmpty && Player.AttackHitbox.Intersects(block.Bounds);
+                            bool rammed = Player.IsDashing && touch.Intersects(block.Bounds);
+
+                            if (struck || rammed)
+                            {
+                                OpenBlock(block, "wall_break");
+
+                                for (int i = 0; i < block.Cells.Count; i++)
+                                {
+                                    Point cell = block.Cells[i];
+                                    _particles.SpawnSparks(new Vector2(cell.X * 32 + 16, cell.Y * 32 + 16), new Color(150, 150, 160), 10);
+                                }
+                            }
+                        }
+                        break;
+                }
+            }
+        }
+
+        // opens a block for good and remembers it in the save
+        public void OpenBlock(DynamicBlock block, string sound)
+        {
+            CurrentLevel.SetBlockOpen(block, true);
+            AudioManager.Play(sound);
+
+            string key = block.SaveKey(Info.Id);
+
+            if (!Save.CollectedItems.Contains(key))
+                Save.CollectedItems.Add(key);
+
+            BlockOpened?.Invoke(block);
+        }
+
+        private void UpdateSideContent(float dt)
+        {
+            Level level = CurrentLevel;
+
+            level.PlayerCenter = Player.Center;
+            level.PlayerCanTether = Player.CanTether;
+            level.ScanReveal = Math.Max(0f, level.ScanReveal - dt * 0.35f);
+
+            // ---- scrap bits
+            float magnet = 70f + 45f * Save.UpgradeLevel("magnet");
+
+            for (int i = level._scrap.Count - 1; i >= 0; i--)
+            {
+                ScrapBit bit = level._scrap[i];
+                bit.Update(dt, Player, level.IsSolidAt, magnet);
+
+                if (bit.Collected)
+                {
+                    Save.Scrap += bit.Value;
+                    level._scrap.RemoveAt(i);
+                    AudioManager.Play("scrap", 0.5f, 0.25f);
+                    ScrapCollected?.Invoke(bit.Value);
+                }
+            }
+
+            // ---- caches open on touch
+            foreach (ScrapCache cache in level._caches)
+            {
+                if (cache.Opened || !cache.Bounds.Intersects(Player.Bounds))
+                    continue;
+
+                cache.Opened = true;
+                Save.CollectedItems.Add(cache.Key);
+                SpawnScrap(cache.Bounds.Center.ToVector2(), cache.Value);
+                AudioManager.Play("cache_open");
+                CacheOpened?.Invoke(cache);
+            }
+
+            // ---- quest items and keycards
+            foreach (ItemPickup item in level._items)
+            {
+                item.Update(dt);
+
+                if (item.Collected || !item.Bounds.Intersects(Player.Bounds))
+                    continue;
+
+                item.Collected = true;
+                Save.Items.Add(item.Key);
+                Save.ItemTypes[item.Key] = item.Type;
+                _particles.SpawnSparks(item.Bounds.Center.ToVector2(), Theme.Warning, 14);
+                AudioManager.Play("item");
+                ItemCollected?.Invoke(item);
+            }
+
+            foreach (Keycard card in level._keycards)
+            {
+                card.Update(dt);
+
+                if (card.Collected || !card.Bounds.Intersects(Player.Bounds))
+                    continue;
+
+                card.Collected = true;
+                Save.Items.Add(card.Key);
+                Save.ItemTypes[card.Key] = "keycard";
+                _particles.SpawnSparks(card.Bounds.Center.ToVector2(), Keycard.ColorOf(card.ColorName), 14);
+                AudioManager.Play("keycard");
+                KeycardCollected?.Invoke(card);
+            }
+
+            // ---- who is R-01 standing next to?
+            NearNpc = null;
+
+            foreach (Npc npc in level._npcs)
+            {
+                npc.Update(dt, Player);
+                npc.IsPlayerNear = npc.Visible && npc.InteractArea.Intersects(Player.Bounds);
+
+                if (npc.IsPlayerNear && NearNpc == null)
+                    NearNpc = npc;
+            }
+
+            NearPanel = null;
+
+            foreach (Panel panel in level._panels)
+            {
+                panel.Update(dt);
+                panel.IsPlayerNear = panel.InteractArea.Intersects(Player.Bounds);
+
+                if (panel.IsPlayerNear && NearPanel == null)
+                    NearPanel = panel;
+            }
+        }
+
+        // how much scrap each kind of machine leaves behind
+        private void DropScrap(Enemy enemy)
+        {
+            int amount = enemy is Boss ? 40 : enemy.Type switch
+            {
+                EnemyType.Tank => 6,
+                EnemyType.Laser => 3,
+                EnemyType.Turret => 3,
+                EnemyType.Relay => 5,
+                EnemyType.Drone => 1,
+                _ => 2
+            };
+
+            SpawnScrap(enemy.Center, amount);
+        }
+
+        public void SpawnScrap(Vector2 at, int amount)
+        {
+            // big amounts come out as a few heavier bits instead of a flood
+            int bits = Math.Min(amount, 10);
+            int each = amount / bits;
+            int extra = amount - each * bits;
+
+            for (int i = 0; i < bits; i++)
+            {
+                Vector2 velocity = new Vector2(
+                    (float)(Random.Shared.NextDouble() * 2 - 1) * 160f,
+                    -180f - (float)Random.Shared.NextDouble() * 220f);
+
+                CurrentLevel._scrap.Add(new ScrapBit(at, velocity, each + (i < extra ? 1 : 0)));
+            }
+        }
+
+        // the hub and finished areas lead somewhere other than levels.json "next"
+        public void SetExitDestination(string level)
+        {
+            foreach (Door door in CurrentLevel._doors)
+                door.DestinationLevel = level;
         }
 
         private List<Rectangle> NearSolids(Rectangle area, int margin)
