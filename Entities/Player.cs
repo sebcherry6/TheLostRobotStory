@@ -20,6 +20,37 @@ namespace TheLostRobotStory.Entities
         // horizontal push from conveyor belts (px/s)
         public float ConveyorPush;
 
+        // ---------- abilities from Haven (set by GameplayScene from the save flags)
+        public bool CanWallJump;
+        public bool CanTether;
+
+        // ---------- workbench upgrades
+        public int MeleeDamage = 1;
+        public int ShotDamage = 1;
+        public float DashCooldownTime = 0.8f;
+
+        // ---------- wall clamps
+        private int _wallSide;              // -1 wall on the left, 1 on the right, 0 none
+        private float _wallTimer;           // short grace period after leaving a wall
+        private float _wallJumpLock;        // input ignored briefly after kicking off
+        private const float WallSlideSpeed = 110f;
+        private const float WallJumpPush = 250f;
+
+        public bool IsWallSliding { get; private set; }
+
+        // ---------- mag-tether
+        // anchor points in the current level (GameManager fills this in)
+        public List<Vector2> Anchors = new();
+
+        public Vector2? TetherAnchor { get; private set; }
+        private float _ropeLength;
+        private float _tetherCooldown;
+        private const float TetherRange = 240f;
+        private const float SwingForce = 520f;
+
+        public event Action<Vector2> TetherAttached;
+        public event Action<Vector2> WallJumped;
+
         // movement feel
         private const float GroundAcceleration = 1500f;
         private const float AirAcceleration = 950f;
@@ -308,9 +339,11 @@ namespace TheLostRobotStory.Entities
             HandleJumpCut(
                 input);
 
-
-
             ApplyGravity(
+                dt);
+
+            HandleTether(
+                input,
                 dt);
 
 
@@ -378,6 +411,20 @@ namespace TheLostRobotStory.Entities
             InputManager input,
             float dt)
         {
+            if (_wallJumpLock > 0)
+            {
+                _wallJumpLock -= dt;
+                return;
+            }
+
+            // on the tether left/right pumps the swing instead of running
+            if (TetherAnchor.HasValue)
+            {
+                if (input.Left()) { velocity.X -= SwingForce * dt; FacingDirection = -1; }
+                if (input.Right()) { velocity.X += SwingForce * dt; FacingDirection = 1; }
+                return;
+            }
+
             float speed = GetSpeed();
             float target = 0f;
 
@@ -510,10 +557,23 @@ namespace TheLostRobotStory.Entities
 
 
 
+            if (_wallTimer > 0)
+                _wallTimer -= dt;
+
+            // jumping while swinging lets go with a boost
+            if (TetherAnchor.HasValue && _jumpBufferTimer > 0)
+            {
+                ReleaseTether();
+                velocity.Y = Math.Min(velocity.Y, _jumpForce * 0.75f);
+                _jumpBufferTimer = 0;
+                _doubleJumpUsed = false;
+                AudioManager.Play("double_jump");
+                Jumped?.Invoke(Feet);
+                return;
+            }
+
             if (_jumpBufferTimer > 0)
             {
-
-
                 // normal jump
 
                 if (_coyoteTimer > 0)
@@ -548,8 +608,22 @@ namespace TheLostRobotStory.Entities
 
 
 
+                // wall jump: kick off away from the wall
+                else if (CanWallJump && _wallTimer > 0 && _wallSide != 0)
+                {
+                    velocity.X = -_wallSide * WallJumpPush;
+                    velocity.Y = _jumpForce * 0.92f;
+                    FacingDirection = -_wallSide;
+                    _wallJumpLock = 0.14f;
+                    _wallTimer = 0;
+                    _doubleJumpUsed = false;
+                    _jumpCut = false;
+                    _jumpBufferTimer = 0;
+                    _animation.Restart("jump");
+                    AudioManager.Play("wall_jump");
+                    WallJumped?.Invoke(new Vector2(_wallSide > 0 ? Bounds.Right : Bounds.Left, Center.Y));
+                }
                 // double jump
-
                 else if (EvolutionStage >= 1 &&
                         !_doubleJumpUsed)
                 {
@@ -609,6 +683,17 @@ namespace TheLostRobotStory.Entities
 
             velocity.Y += _gravity * multiplier * dt;
 
+            // wall clamps: grip and slide slowly while touching a wall in the air
+            IsWallSliding = false;
+
+            if (CanWallJump && !_grounded && _wallSide != 0 && velocity.Y > 0 && !TetherAnchor.HasValue)
+            {
+                IsWallSliding = true;
+
+                if (velocity.Y > WallSlideSpeed)
+                    velocity.Y = WallSlideSpeed;
+            }
+
             if (velocity.Y > _maxFallSpeed)
                 velocity.Y = _maxFallSpeed;
         }
@@ -662,6 +747,8 @@ namespace TheLostRobotStory.Entities
             List<Projectile> projectiles)
         {
             AudioManager.Play("shoot");
+
+            int firstShot = projectiles.Count;
 
 
             Vector2 spawn =
@@ -732,6 +819,10 @@ namespace TheLostRobotStory.Entities
 
             }
 
+
+            // capacitor upgrades make every bolt hit harder
+            for (int i = firstShot; i < projectiles.Count; i++)
+                projectiles[i].Damage = ShotDamage;
         }
 
 
@@ -967,6 +1058,8 @@ namespace TheLostRobotStory.Entities
                     }
                 }
             }
+        
+            DetectWall(solids);
         }
 
 
@@ -1442,6 +1535,9 @@ namespace TheLostRobotStory.Entities
         public void TakeDamage(
             int damage)
         {
+            if (damage > 0 && _invincibleTimer <= 0 && !IsDashing)
+                ReleaseTether();
+
             if (IsDashing)
                 return;
 
@@ -1630,7 +1726,7 @@ namespace TheLostRobotStory.Entities
         public override void Draw(
             SpriteBatch spriteBatch)
         {
-            Color tint = EvolutionTint();
+            Color tint = Color.Lerp(Color.White, EvolutionTint(), 0.18f);
 
             // blink while invincible
             if (_invincibleTimer > 0 &&
@@ -1639,6 +1735,8 @@ namespace TheLostRobotStory.Entities
             {
                 tint *= 0.35f;
             }
+
+            DrawTether(spriteBatch);
 
             SpriteEffects flip =
                 FacingDirection == -1
@@ -1772,7 +1870,7 @@ namespace TheLostRobotStory.Entities
                 input.DashPressed())
             {
                 _dashTimer = DashDuration;
-                _dashCooldownTimer = DashCooldown;
+                _dashCooldownTimer = DashCooldownTime;
 
                 velocity.X = FacingDirection * DashSpeed;
                 velocity.Y = 0;
@@ -2015,6 +2113,174 @@ namespace TheLostRobotStory.Entities
 
                 _ghosts.Add((SpriteDestination(frame), frame, flip, GhostLife));
             }
+        }
+
+        // =====================================================
+        // WALL CLAMPS
+        // Checks one pixel either side for a wall while in the air.
+        // =====================================================
+
+        private void DetectWall(List<Rectangle> solids)
+        {
+            int side = 0;
+
+            if (!_grounded)
+            {
+                Rectangle left = new Rectangle(Bounds.Left - 2, Bounds.Top + 4, 2, Bounds.Height - 8);
+                Rectangle right = new Rectangle(Bounds.Right, Bounds.Top + 4, 2, Bounds.Height - 8);
+
+                foreach (Rectangle tile in solids)
+                {
+                    if (tile.Intersects(left)) side = -1;
+                    else if (tile.Intersects(right)) side = 1;
+
+                    if (side != 0)
+                        break;
+                }
+            }
+
+            if (side != 0)
+            {
+                _wallSide = side;
+                _wallTimer = 0.12f;
+            }
+            else if (_wallTimer <= 0)
+            {
+                _wallSide = 0;
+            }
+        }
+
+        // =====================================================
+        // MAG-TETHER
+        // Latches onto the best anchor in range. While attached the rope keeps
+        // R-01 within its length, so gravity turns into a swing.
+        // =====================================================
+
+        private void HandleTether(InputManager input, float dt)
+        {
+            if (_tetherCooldown > 0)
+                _tetherCooldown -= dt;
+
+            if (input.TetherPressed() && CanTether)
+            {
+                if (TetherAnchor.HasValue)
+                    ReleaseTether();
+                else if (_tetherCooldown <= 0)
+                    TryAttach();
+            }
+
+            if (!TetherAnchor.HasValue)
+                return;
+
+            // reel in and out
+            if (input.UpHeld()) _ropeLength = Math.Max(48f, _ropeLength - 150f * dt);
+            if (input.DownHeld()) _ropeLength = Math.Min(TetherRange, _ropeLength + 150f * dt);
+
+            // keep the next position on the rope's circle by fixing the velocity
+            Vector2 anchor = TetherAnchor.Value;
+            Vector2 next = Center + velocity * dt;
+            Vector2 offset = next - anchor;
+            float distance = offset.Length();
+
+            if (distance > _ropeLength && distance > 0.001f)
+            {
+                Vector2 onCircle = anchor + offset / distance * _ropeLength;
+                velocity = (onCircle - Center) / dt;
+
+                // a little air drag so swings settle instead of growing forever
+                velocity *= 0.998f;
+            }
+
+            if (velocity.LengthSquared() > 900f * 900f)
+                velocity = Vector2.Normalize(velocity) * 900f;
+        }
+
+        private void TryAttach()
+        {
+            Vector2? best = null;
+            float bestScore = float.MaxValue;
+
+            foreach (Vector2 anchor in Anchors)
+            {
+                Vector2 to = anchor - Center;
+                float distance = to.Length();
+
+                // in range, above R-01 and with a clear line to it
+                if (distance > TetherRange || to.Y > 8f)
+                    continue;
+
+                if (!Enemy.HasLineOfSight(Center, anchor))
+                    continue;
+
+                // prefer anchors in front of R-01
+                float score = distance - (Math.Sign(to.X) == FacingDirection ? 60f : 0f);
+
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = anchor;
+                }
+            }
+
+            if (!best.HasValue)
+            {
+                AudioManager.Play("block", 0.4f);
+                _tetherCooldown = 0.25f;
+                return;
+            }
+
+            TetherAnchor = best;
+            _ropeLength = MathHelper.Clamp(Vector2.Distance(Center, best.Value), 48f, TetherRange);
+            _doubleJumpUsed = false;
+
+            AudioManager.Play("tether");
+            TetherAttached?.Invoke(best.Value);
+        }
+
+        public void ReleaseTether()
+        {
+            if (!TetherAnchor.HasValue)
+                return;
+
+            TetherAnchor = null;
+            _tetherCooldown = 0.2f;
+            AudioManager.Play("tether_release", 0.6f);
+        }
+
+        // rope: a slightly sagging line of short segments, brighter near the hand
+        private void DrawTether(SpriteBatch spriteBatch)
+        {
+            if (!TetherAnchor.HasValue)
+                return;
+
+            Vector2 hand = Center + new Vector2(FacingDirection * 4, -4);
+            Vector2 anchor = TetherAnchor.Value;
+            float slack = Math.Max(0f, _ropeLength - Vector2.Distance(hand, anchor)) * 0.5f;
+            const int segments = 12;
+            Vector2 previous = hand;
+
+            for (int i = 1; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                Vector2 point = Vector2.Lerp(hand, anchor, t);
+                point.Y += (float)Math.Sin(t * Math.PI) * slack;
+
+                Ui.Line(spriteBatch, previous, point, Color.Lerp(Theme.Info, Color.White, 0.3f * (1f - t)), 2f);
+                previous = point;
+            }
+
+            Theme.Disc(spriteBatch, anchor, 4f, Theme.Info);
+        }
+
+        // =====================================================
+        // UPGRADES (workbench)
+        // =====================================================
+
+        public void ApplyUpgrades(SaveData save)
+        {
+            MeleeDamage = 1 + save.UpgradeLevel("servo");
+            ShotDamage = 1 + save.UpgradeLevel("capacitor");
+            DashCooldownTime = 0.8f - 0.2f * save.UpgradeLevel("coolant");
         }
 
         // used when an area restarts: progress goes back to what it was on entry

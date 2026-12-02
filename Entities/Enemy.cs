@@ -20,6 +20,13 @@ namespace TheLostRobotStory.Entities
         // Solid lookup for line-of-sight checks (set by Level when it loads)
         public static Func<Vector2, bool> SolidQuery;
 
+        // every enemy in the level (hacked turrets pick targets from it)
+        public static List<Enemy> All = new();
+
+        // > 0 while a hacked turret fights for R-01
+        public float FriendlyTimer;
+        public bool IsFriendly => FriendlyTimer > 0;
+
         public EnemyType Type;
 
         public int Health = 1;
@@ -224,7 +231,15 @@ namespace TheLostRobotStory.Entities
                     break;
 
                 case EnemyType.Turret:
-                    UpdateShooting(player, projectiles, dt, 420f, 220f);
+                    if (FriendlyTimer > 0)
+                    {
+                        FriendlyTimer -= dt;
+                        UpdateFriendlyTurret(projectiles, dt);
+                    }
+                    else
+                    {
+                        UpdateShooting(player, projectiles, dt, 420f, 220f);
+                    }
                     break;
 
                 case EnemyType.Drone:
@@ -526,6 +541,43 @@ namespace TheLostRobotStory.Entities
             _shootTimer = _shootCooldown;
 
             projectiles.Add(new Projectile(Center + _aim * 18f, _aim, false, bulletSpeed));
+            _sinceShot = 0f;
+            AudioManager.Play("shoot", 0.4f, 0.2f);
+        }
+
+        // hacked turret: aims at the closest hostile machine it can see
+        private void UpdateFriendlyTurret(List<Projectile> projectiles, float dt)
+        {
+            Enemy target = null;
+            float best = 420f;
+
+            foreach (Enemy other in All)
+            {
+                if (other == this || other.IsDead || other.Despawned || other.IsFriendly || other.Type == EnemyType.Relay)
+                    continue;
+
+                float d = Vector2.Distance(other.Center, Center);
+
+                if (d < best && HasLineOfSight(Center, other.Center))
+                {
+                    best = d;
+                    target = other;
+                }
+            }
+
+            _canSeePlayer = target != null;
+
+            if (target == null)
+                return;
+
+            _aim = Vector2.Normalize(target.Center - Center);
+            _shootTimer -= dt;
+
+            if (_shootTimer > 0)
+                return;
+
+            _shootTimer = 0.7f;
+            projectiles.Add(new Projectile(Center + _aim * 18f, _aim, true, 300f));
             _sinceShot = 0f;
             AudioManager.Play("shoot", 0.4f, 0.2f);
         }
@@ -860,7 +912,7 @@ namespace TheLostRobotStory.Entities
         private void DrawTurret(SpriteBatch spriteBatch, Texture2D texture)
         {
             Rectangle b = Bounds;
-            Color tint = _flashTimer > 0 ? Color.Red : Color.White;
+            Color tint = _flashTimer > 0 ? Color.Red : IsFriendly ? new Color(150, 220, 255) : Color.White;
 
             Sprites.DrawFrame(spriteBatch, texture, b, 0, tint, 28);
 

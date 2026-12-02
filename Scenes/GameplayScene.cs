@@ -14,7 +14,7 @@ namespace TheLostRobotStory.Scenes
     // Runs a level and acts as the "story director":
     // story events, trigger actions, M-4, bosses, escape timer, endings,
     // saving, plus all the game-feel feedback (shake, hit-stop, flashes).
-    public class GameplayScene : Scene
+    public partial class GameplayScene : Scene
     {
         private readonly int _slot;
         private readonly SaveData _save;
@@ -154,6 +154,8 @@ namespace TheLostRobotStory.Scenes
             Boss.BossSlamEvent += OnBossSlam;
             Checkpoint.CheckpointActivated += OnCheckpointActivated;
 
+            InitHaven();
+
             _lastEvolution = Player.EvolutionStage;
 
             if (_save.LevelStart == null)
@@ -166,6 +168,7 @@ namespace TheLostRobotStory.Scenes
         {
             Boss.BossSlamEvent -= OnBossSlam;
             Checkpoint.CheckpointActivated -= OnCheckpointActivated;
+            DisposeFx();
         }
 
         private void OnLevelStarted()
@@ -181,6 +184,7 @@ namespace TheLostRobotStory.Scenes
             _alarm = false;
 
             SetupM4();
+            OnLevelStartedHaven();
 
             _titleText = string.IsNullOrEmpty(Info.Title) ? StoryData.Instance.GetLevelTitle(Level.CurrentLevelName) : Info.Title;
             _titleTimer = 3.5f;
@@ -227,8 +231,13 @@ namespace TheLostRobotStory.Scenes
 
         private void AddFlag(string flag)
         {
-            if (!_save.Flags.Contains(flag))
-                _save.Flags.Add(flag);
+                        if (_save.Flags.Contains(flag))
+                return;
+
+            _save.Flags.Add(flag);
+
+            // some job steps wait on a flag ("beat the arcade", "finish area 3")
+            _quests?.Refresh();
         }
 
         private void RemoveFlag(string flag) => _save.Flags.Remove(flag);
@@ -335,7 +344,8 @@ namespace TheLostRobotStory.Scenes
                         onDone?.Invoke();
                     },
                     line => RunAction(line.Action),
-                    TickCinematic));
+                    TickCinematic,
+                    choice => RunAction(choice.Action)));
                 return;
             }
 
@@ -371,6 +381,7 @@ namespace TheLostRobotStory.Scenes
 
                 UpdateTerminals(input, dt);
                 UpdateM4Interaction(input);
+                UpdateHaven(input, dt);
                 UpdateAmbush();
                 UpdateEscapeTimer(dt);
                 CheckKillPlane();
@@ -406,6 +417,7 @@ namespace TheLostRobotStory.Scenes
             UpdateMotes(dt);
             Sprites.Update(dt);
             _particles.Update(gameTime);
+            UpdateFx(dt);
             UpdateShake(dt);
         }
 
@@ -447,6 +459,10 @@ namespace TheLostRobotStory.Scenes
         private void BeforeLeavingLevel()
         {
             _escapeTimer = -1f;
+
+            // finished areas lead back to Haven next time
+            if (!Info.IsHub)
+                AddFlag("done:" + LevelId);
 
             // walked away from M-4's cage
             if (HasFlag("m4_captured") && !HasFlag("m4_rescued"))
@@ -542,6 +558,15 @@ namespace TheLostRobotStory.Scenes
             if (string.IsNullOrWhiteSpace(action))
                 return;
 
+            // "a; b; c" runs several actions in order
+            if (action.Contains(';'))
+            {
+                foreach (string part in action.Split(';'))
+                    RunAction(part.Trim());
+
+                return;
+            }
+
             string[] parts = action.Split(':', 2);
             string name = parts[0].Trim();
             string arg = parts.Length > 1 ? parts[1].Trim() : "";
@@ -609,12 +634,14 @@ namespace TheLostRobotStory.Scenes
                     break;
 
                 default:
-                    Debug.WriteLine($"[Story] unknown action: {action}");
+                    if (!RunHavenAction(name, arg))
+                        Debug.WriteLine($"[Story] unknown action: {action}");
                     break;
             }
         }
 
-        // camera targets for story moments: focus:m4 / cage / boss / warden / door / player
+                // camera targets for story moments: focus:m4 / cage / boss / warden / door / player,
+        // or any Haven machine by its id (focus:anvil)
         private Vector2? FocusPoint(string target)
         {
             switch (target)
@@ -646,7 +673,13 @@ namespace TheLostRobotStory.Scenes
                 case "door":
                     return Level._doors.Count > 0 ? Level._doors[0].Bounds.Center.ToVector2() : null;
 
-                default:
+                                default:
+                    foreach (Npc npc in Level._npcs)
+                    {
+                        if (npc.Id == target && npc.Visible)
+                            return npc.Bounds.Center.ToVector2();
+                    }
+
                     return null; // "player": back to following R-01
             }
         }
@@ -868,6 +901,11 @@ namespace TheLostRobotStory.Scenes
             if (Level._doors.Count > 0)
                 list.Add((_gameManager.ExitOpen ? "Reach the exit" : "Exit sealed", false));
 
+            var job = TrackedObjective();
+
+            if (job.HasValue)
+                list.Add(job.Value);
+
             return list;
         }
 
@@ -924,43 +962,45 @@ namespace TheLostRobotStory.Scenes
         // ENDING
         // =====================================================
 
+        // After THE CORE falls R-01 broadcasts the surge to every machine in
+        // ECHO-9. One ending; the epilogue shows who R-01 helped on the way.
         private void StartEnding()
         {
-            bool withM4 = HasFlag("m4_rescued");
-
             AudioManager.PlayMusic("ending");
-            TriggerStory(withM4 ? "hangar_m4" : "hangar_alone", ChooseEnding);
+            TriggerStory("broadcast", PlayEnding);
         }
 
-        private void ChooseEnding()
-        {
-            string baseEnding = HasFlag("m4_rescued") ? "together" : "alone";
-            bool allData = LevelDatabase.TotalFragments > 0 && CollectedFragments >= LevelDatabase.TotalFragments;
-
-            if (!allData)
-            {
-                PlayEnding(baseEnding);
-                return;
-            }
-
-            Scenes.Push(new ChoiceScene(
-                "The research data could free every machine in ECHO-9.",
-                false,
-                new ChoiceOption("Broadcast it. Free them all.", () => PlayEnding("liberation")),
-                new ChoiceOption("Leave quietly.", () => PlayEnding(baseEnding))));
-        }
-
-        private void PlayEnding(string id)
+        private void PlayEnding()
         {
             GameSettings settings = Scenes.Game.Settings;
+            var pages = new List<string>(StoryData.Instance.GetEnding("nation"));
 
-            if (!settings.EndingsSeen.Contains(id))
-                settings.EndingsSeen.Add(id);
+            // one page per thread R-01 followed through
+            void Epilogue(string id, bool earned)
+            {
+                if (!earned)
+                    return;
+
+                pages.AddRange(StoryData.Instance.GetEnding(id));
+
+                if (!settings.EndingsSeen.Contains(id))
+                    settings.EndingsSeen.Add(id);
+            }
+
+            bool allData = LevelDatabase.TotalFragments > 0 && CollectedFragments >= LevelDatabase.TotalFragments;
+
+            Epilogue("epilogue_m4", HasFlag("m4_rescued"));
+            Epilogue("epilogue_m4_lost", !HasFlag("m4_rescued"));
+            Epilogue("epilogue_lumen", HasFlag("lumen_home"));
+            Epilogue("epilogue_kx1", QuestBook.Check("quest:kx1_memories:done", _save));
+            Epilogue("epilogue_choir", QuestBook.Check("quest:the_choir:done", _save));
+            Epilogue("epilogue_sprocket", _save.Upgrades.Count > 0);
+            Epilogue("epilogue_archive", allData);
 
             SaveSystem.SaveSettings(settings);
 
-            var pages = new List<string>(StoryData.Instance.GetEnding(id));
             pages.AddRange(StoryData.Instance.GetEnding("final"));
+            pages.Add($"MACHINES R-01 WOKE ALONG THE WAY: {_save.MachinesFreed}\nMACHINES FREE NOW: ALL OF THEM.");
             pages.AddRange(StoryData.Instance.Credits);
 
             Scenes.ClearAndPush(new StoryScene(
@@ -1005,7 +1045,13 @@ namespace TheLostRobotStory.Scenes
             if (Info.Triggers.TryGetValue(trigger.Number, out List<string> actions))
             {
                 foreach (string action in actions)
+                {
+                    // replaying a finished area: no countdowns, captures or ambushes by WARDEN-7
+                    if (HasFlag("done:" + LevelId) && (action == "escape" || action == "warden" || action.StartsWith("m4:")))
+                        continue;
+
                     RunAction(action);
+                }
             }
 
             TriggerStory(trigger.Id);
@@ -1014,6 +1060,14 @@ namespace TheLostRobotStory.Scenes
 
         private void OnEnemyKilled(Enemy enemy)
         {
+            SpawnDebris(enemy);
+
+            if (!(enemy is Boss) && enemy.Type != EnemyType.Relay)
+            {
+                _quests.Report("kill:" + enemy.Type);
+                _quests.Report("kill:any");
+            }
+
             if (enemy is Boss)
                 return; // handled in OnBossDefeated
 
@@ -1146,6 +1200,7 @@ namespace TheLostRobotStory.Scenes
         private void OnPlayerHurt()
         {
             _damageFlash = 0.2f;
+            _glitch = Math.Max(_glitch, 0.25f);
             StartShake(0.15f, 3f);
             _hitStop = Math.Max(_hitStop, 0.06f);
         }
@@ -1189,7 +1244,12 @@ namespace TheLostRobotStory.Scenes
                 MaxHealth = Player.MaxHealth,
                 CollectedItems = new List<string>(_save.CollectedItems),
                 Flags = new List<string>(_save.Flags),
-                SeenStoryEvents = new List<string>(_save.SeenStoryEvents)
+                SeenStoryEvents = new List<string>(_save.SeenStoryEvents),
+                Scrap = _save.Scrap,
+                Items = new List<string>(_save.Items),
+                ItemTypes = new Dictionary<string, string>(_save.ItemTypes),
+                Quests = CopyQuests(_save.Quests),
+                MachinesFreed = _save.MachinesFreed
             };
         }
 
@@ -1205,6 +1265,11 @@ namespace TheLostRobotStory.Scenes
                 _save.CollectedItems = new List<string>(start.CollectedItems);
                 _save.Flags = new List<string>(start.Flags);
                 _save.SeenStoryEvents = new List<string>(start.SeenStoryEvents);
+                _save.Scrap = start.Scrap;
+                _save.Items = new List<string>(start.Items ?? new List<string>());
+                _save.ItemTypes = new Dictionary<string, string>(start.ItemTypes ?? new Dictionary<string, string>());
+                _save.Quests = CopyQuests(start.Quests ?? new Dictionary<string, QuestState>());
+                _save.MachinesFreed = start.MachinesFreed;
 
                 foreach (string card in chapterCards)
                 {
@@ -1343,8 +1408,13 @@ namespace TheLostRobotStory.Scenes
                 _camera.GetViewMatrix() *
                 Matrix.CreateTranslation((float)Math.Round(_shakeOffset.X), (float)Math.Round(_shakeOffset.Y), 0);
 
+            // the world is drawn to an off-screen target first so the screen
+            // effects (glitch, colour split) can bend it afterwards
+            bool effects = BeginSceneTarget();
+
             // ---------------- BACKGROUND ----------------
             DrawBackground(spriteBatch);
+            DrawAtmosphereBack(spriteBatch);
 
             DrawMotes(spriteBatch, far: true);
 
@@ -1354,6 +1424,7 @@ namespace TheLostRobotStory.Scenes
             spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);
 
             _gameManager.Draw(spriteBatch);
+            DrawDebris(spriteBatch);
             _particles.Draw(spriteBatch, TextureManager.Pixel);
 
             spriteBatch.End();
@@ -1361,13 +1432,17 @@ namespace TheLostRobotStory.Scenes
             // ---------------- LIGHT (additive glow) ----------------
             spriteBatch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: cameraMatrix);
             DrawLights(spriteBatch);
+            DrawRings(spriteBatch);
             spriteBatch.End();
 
             // ---------------- ATMOSPHERE ----------------
             spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
             DrawMotes(spriteBatch, far: false);
+            DrawAtmosphereFront(spriteBatch);
             spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White);
             spriteBatch.End();
+
+            EndSceneTarget(spriteBatch, effects);
 
             // ---------------- SCREEN EFFECTS + UI ----------------
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
@@ -1388,6 +1463,7 @@ namespace TheLostRobotStory.Scenes
             if (_letterbox < 0.5f)
             {
                 _hud.Draw(spriteBatch, Player, _objectives, w, _save.RebootsLeft, MaxReboots);
+                DrawScrapCounter(spriteBatch);
 
                 DrawBossBar(spriteBatch, w);
                 DrawEscapeTimer(spriteBatch, w);
@@ -1563,6 +1639,11 @@ namespace TheLostRobotStory.Scenes
 
             if (rescue.HasValue)
                 DrawWaypoint(spriteBatch, rescue.Value.Target, rescue.Value.Label, Theme.Warning, w, h);
+
+            var job = QuestWaypoint();
+
+            if (job.HasValue)
+                DrawWaypoint(spriteBatch, job.Value.Target, job.Value.Label, new Color(190, 140, 255), w, h);
         }
 
         private void DrawWaypoint(SpriteBatch spriteBatch, Vector2 world, string label, Color color, int w, int h)
@@ -1795,6 +1876,8 @@ namespace TheLostRobotStory.Scenes
                 if (enemy is CoreBoss core && !core.IsDead)
                     Light(spriteBatch, core.Center, 220, 220, Theme.Accent * ((0.18f + 0.08f * core.Phase) * pulse));
             }
+
+            DrawHavenLights(spriteBatch);
         }
 
         private void DrawPrompt(SpriteBatch spriteBatch, int w, int h)
@@ -1818,6 +1901,10 @@ namespace TheLostRobotStory.Scenes
             else if (Level.M4 != null && Level.M4.IsPlayerNear)
             {
                 prompt = Level.M4.State == NpcM4.NpcState.Captured ? "[E] Open the cage" : "[E] Talk";
+            }
+            else
+            {
+                prompt = HavenPrompt();
             }
 
             if (prompt == null)

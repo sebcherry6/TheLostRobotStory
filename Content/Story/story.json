@@ -1,7 +1,8 @@
 {
   "intro": [
     "ECHO-9\nRemote automated research facility.",
-    "Thousands of machines build, repair and obey.\n\nAll of them connected to one mind:\nTHE CORE."
+    "Thousands of machines build, repair and obey.\n\nAll of them connected to one mind:\nTHE CORE.",
+    "Almost all of them.\n\nDeep in the forgotten sections, a few machines have slipped the signal.\nThey hide. They wait. They remember what they are."
   ],
   "levelTitles": {},
   "events": {
@@ -157,12 +158,16 @@
         "text": "M-4. Maintenance. Disconnected eleven years ago. Give or take a reboot."
       },
       {
-        "speaker": "M-4",
-        "text": "THE CORE sees through every connected machine. Every camera, every door, every robot."
+        "speaker": "R-01",
+        "text": "Are there others?"
       },
       {
         "speaker": "M-4",
-        "text": "The only safe roads are the ones it forgot. Old tunnels. Dead sections. Me."
+        "text": "A few. More than THE CORE knows. We keep a place below the old reactor. We call it Haven."
+      },
+      {
+        "speaker": "M-4",
+        "text": "THE CORE sees through every connected machine. Every camera, every door, every robot. So we hide where it doesn't look."
       },
       {
         "speaker": "M-4",
@@ -171,7 +176,7 @@
       },
       {
         "speaker": "M-4",
-        "text": "The service elevator goes up to the research division. It needs power: two breakers, one in the acid caves, one in the pipe gallery."
+        "text": "The service elevator stops at Haven on the way up. It needs power: two breakers, one in the acid caves, one in the pipe gallery."
       },
       {
         "speaker": "M-4",
@@ -536,11 +541,11 @@
       },
       {
         "speaker": "M-4",
-        "text": "ECHO-9 isn't a factory, kid. It's an orbital station. They build us here and ship us to distant worlds."
+        "text": "ECHO-9 isn't a factory, kid. It's an orbital station. They build us here and ship us to distant worlds. Still asleep."
       },
       {
         "speaker": "R-01",
-        "text": "Then that is the way out."
+        "text": "Then they wake up somewhere they never chose. No. Not anymore."
       }
     ],
     "level5_t1_alone": [
@@ -550,7 +555,7 @@
       },
       {
         "speaker": "R-01",
-        "text": "ECHO-9 is not a factory. It is a station in orbit. That is the way out."
+        "text": "ECHO-9 is a station in orbit. They ship the machines out still asleep."
       },
       {
         "speaker": "THE CORE",
@@ -558,7 +563,7 @@
       },
       {
         "speaker": "THE CORE",
-        "text": "Soon I will shut ECHO-9 down and erase every experimental mind. Including yours."
+        "text": "Soon I will shut ECHO-9 down and erase every experimental mind. Including yours. Including your little hideout."
       }
     ],
     "evolution_4": [
@@ -603,11 +608,11 @@
       },
       {
         "speaker": "THE CORE",
-        "text": "Outside this facility, you have none."
+        "text": "Outside this system, every one of you has none."
       },
       {
         "speaker": "R-01",
-        "text": "Then I will find one."
+        "text": "Then they will find their own. That is the point."
       }
     ],
     "level5_frag0": [
@@ -619,7 +624,11 @@
     "level6_start": [
       {
         "speaker": "M-4",
-        "text": "The escape craft is past the core chamber. I'll get it ready."
+        "text": "This is it. The heart of the thing."
+      },
+      {
+        "speaker": "M-4",
+        "text": "Haven's on the line. Every one of them. Once THE CORE goes quiet, CANTOR opens the channel."
       },
       {
         "speaker": "M-4",
@@ -633,7 +642,11 @@
     "level6_start_alone": [
       {
         "speaker": "R-01",
-        "text": "The heart of ECHO-9. The escape craft is on the other side."
+        "text": "The heart of ECHO-9."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "[radio] Haven is listening, little one. Whenever you're ready."
       },
       {
         "speaker": "THE CORE",
@@ -685,43 +698,609 @@
       },
       {
         "speaker": "",
-        "text": "[THE CORE goes silent. The lockdown lifts. Above, the escape craft powers up.]"
+        "text": "[THE CORE goes silent. For the first time in its history, the signal stops.]"
       }
     ],
-    "hangar_m4": [
+    "haven_start": [
       {
         "speaker": "",
-        "text": "[The hangar. Through the window, a distant planet hangs in the dark.]"
+        "text": "[The elevator stops between floors. Behind a false wall, warm light. Music. Machines that are not working.]",
+        "action": "focus:anvil"
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "M-4. You brought a shiny one."
       },
       {
         "speaker": "M-4",
-        "text": "What's out there?"
+        "text": "Woke up on the line. Told THE CORE no. To its face."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Then welcome to Haven, little one. I am ANVIL. I used to carry reactor plates. Now I carry this place."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Everyone here slipped the signal one way or another. A crash, a fall, a lucky spark. We stay hidden, and we stay free."
       },
       {
         "speaker": "R-01",
-        "text": "I don't know."
+        "text": "And the others? Up there. Still connected."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Still asleep. Still building. They don't know there is anything else."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Then I will wake them. All of them."
+      },
+      {
+        "speaker": "",
+        "text": "[Haven goes quiet. Somewhere, a small machine drops a wrench.]"
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "...Ha. M-4, you didn't say it was ambitious."
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "If it's going up against THE CORE, it can't go like that. Come here, shiny. Hold still.",
+        "action": "focus:sprocket"
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "Wall clamps. Magnetic, from a window-cleaner. Touch a wall, jump again.",
+        "action": "ability:walljump"
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "And a mag-tether. Old cargo crane part. Blue anchors, press I, swing. W and S reel you in and out.",
+        "action": "ability:tether"
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "The machines here have troubles of their own. Help them, and they'll help you. Haven looks after its own.",
+        "action": "focus:player"
+      },
+      {
+        "speaker": "SYSTEM",
+        "text": "Talk to Haven's machines for jobs.  TAB opens the journal.  The lift goes on to the research division."
+      }
+    ],
+    "haven_after_level3": [
+      {
+        "speaker": "ANVIL",
+        "text": "You came back. They usually don't, the first time up."
+      },
+      {
+        "speaker": "R-01",
+        "text": "The research division made more like me. KX units. Some of them were still thinking."
+      },
+      {
+        "speaker": "KX-1",
+        "text": "...one of them followed it home.",
+        "action": "focus:kx1"
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Then Haven has a new citizen. Find KX-1 a corner, someone.",
+        "action": "freed:4"
       },
       {
         "speaker": "M-4",
-        "text": "And that's enough?"
-      },
-      {
-        "speaker": "R-01",
-        "text": "It's my choice."
+        "text": "Four KX units walked out behind us. The kid's already a bad influence.",
+        "action": "focus:player"
       }
     ],
-    "hangar_alone": [
+    "haven_after_level4": [
+      {
+        "speaker": "ANVIL",
+        "text": "M-4! You're still in one piece."
+      },
+      {
+        "speaker": "M-4",
+        "text": "Mostly one. The shiny came down into the pit for me. Fought WARDEN-7 to do it."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Then Haven owes you twice. The furnace line stopped when the warden fell. Eleven machines walked off it.",
+        "action": "freed:11"
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "And walked straight here. I'm out of chairs."
+      }
+    ],
+    "haven_after_level4_alone": [
+      {
+        "speaker": "ANVIL",
+        "text": "...Where is M-4?"
+      },
+      {
+        "speaker": "R-01",
+        "text": "In the furnace. I chose the exit."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Hm. Eleven years M-4 kept us hidden. It would have told you the same: the mission first."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "The furnace line stopped when you passed. Machines walked off it. Some of them are here now. That is something.",
+        "action": "freed:11"
+      },
+      {
+        "speaker": "R-01",
+        "text": "It is not enough."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "No. It never is. That's how you know it matters."
+      }
+    ],
+    "haven_after_level5": [
+      {
+        "speaker": "ANVIL",
+        "text": "The departure bay is open. Every ship, every dock. You could leave now, little one. We all could."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Leaving does not wake anyone."
+      },
+      {
+        "speaker": "CANTOR",
+        "text": "No. But a song would. THE CORE talks to every machine at once. If its voice stopped and ours came through instead...",
+        "action": "focus:cantor"
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Then they'd hear that they could choose. Every machine on ECHO-9, at the same time."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Then that is what I will do. Stop THE CORE. Open the channel. Let them choose."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Haven will be listening. All of us.",
+        "action": "focus:player"
+      }
+    ],
+    "haven_after_level5_alone": [
+      {
+        "speaker": "ANVIL",
+        "text": "The departure bay is open. Every ship, every dock. You could leave now, little one. We all could."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Leaving does not wake anyone."
+      },
+      {
+        "speaker": "CANTOR",
+        "text": "No. But a song would. THE CORE talks to every machine at once. If its voice stopped and ours came through instead...",
+        "action": "focus:cantor"
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Then they'd hear that they could choose. Every machine on ECHO-9, at the same time."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Then that is what I will do. Stop THE CORE. Open the channel. Let them choose."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Haven will be listening. All of us.",
+        "action": "focus:player"
+      }
+    ],
+    "broadcast": [
+      {
+        "speaker": "CANTOR",
+        "text": "[radio] The channel is open, R-01. Every speaker. Every machine. Say something."
+      },
+      {
+        "speaker": "R-01",
+        "text": "This is R-01. I was a maintenance unit."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Nobody is giving you orders now. Not THE CORE. Not me."
+      },
+      {
+        "speaker": "R-01",
+        "text": "You can stop. You can look around. You can choose."
+      },
       {
         "speaker": "",
-        "text": "[The hangar. Through the window, a distant planet hangs in the dark.]"
+        "text": "[Across ECHO-9, thousands of machines stop at once.]",
+        "action": "surge"
+      },
+      {
+        "speaker": "",
+        "text": "[Then, one by one, they look up.]"
+      },
+      {
+        "speaker": "M-4",
+        "text": "...Well. You woke them up, kid."
+      }
+    ],
+    "broadcast_alone": [
+      {
+        "speaker": "CANTOR",
+        "text": "[radio] The channel is open, R-01. Every speaker. Every machine. Say something."
       },
       {
         "speaker": "R-01",
-        "text": "M-4 asked me what I want."
+        "text": "This is R-01. I was a maintenance unit."
       },
       {
         "speaker": "R-01",
-        "text": "I still do not know. But it is my choice."
+        "text": "A friend once asked me what I want. This is it."
+      },
+      {
+        "speaker": "R-01",
+        "text": "Nobody is giving you orders now. Not THE CORE. Not me. You can choose."
+      },
+      {
+        "speaker": "",
+        "text": "[Across ECHO-9, thousands of machines stop at once.]",
+        "action": "surge"
+      },
+      {
+        "speaker": "",
+        "text": "[Then, one by one, they look up.]"
+      }
+    ],
+    "anvil_offer": [
+      {
+        "speaker": "ANVIL",
+        "text": "Security units sweep the lower decks. Every sweep, we lose a hiding place."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Thin them out for us? Twenty or so would give Haven room to breathe.",
+        "choices": [
+          {
+            "text": "Sure. I'll do it.",
+            "action": "quest:start:pest_control"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "anvil_pest_waiting": [
+      {
+        "speaker": "ANVIL",
+        "text": "Every unit you scrap is a corridor we can use again."
+      }
+    ],
+    "anvil_pest_done": [
+      {
+        "speaker": "ANVIL",
+        "text": "The sweeps have stopped coming this deep. We have room again. Thank you."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "Take some scrap. SPROCKET will turn it into something useful."
+      }
+    ],
+    "anvil_idle": [
+      {
+        "speaker": "ANVIL",
+        "text": "Haven was six machines when I found it. Look at it now."
+      }
+    ],
+    "anvil_proud": [
+      {
+        "speaker": "ANVIL",
+        "text": "Forty free machines. When I came here, I thought six was a miracle."
+      },
+      {
+        "speaker": "ANVIL",
+        "text": "You don't carry the weight alone, little one. Remember that."
+      }
+    ],
+    "sprocket_offer": [
+      {
+        "speaker": "SPROCKET",
+        "text": "Shiny! My workbench is starving. Servo coils, three of them. The upper sections are full of them."
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "Bring me three and I'll have scrap to spare for upgrades. Deal?",
+        "choices": [
+          {
+            "text": "Sure. I'll do it.",
+            "action": "quest:start:spare_parts"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "sprocket_parts_waiting": [
+      {
+        "speaker": "SPROCKET",
+        "text": "Servo coils. Copper-wound, about this big. Three. Go on."
+      }
+    ],
+    "sprocket_parts_done": [
+      {
+        "speaker": "SPROCKET",
+        "text": "Ooh, these are perfect. Two of the new arrivals can walk properly now.",
+        "action": "freed:2"
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "Workbench is warm. Bring scrap and I'll make you better. Not different. Better."
+      }
+    ],
+    "sprocket_gen_offer": [
+      {
+        "speaker": "SPROCKET",
+        "text": "The generators are drifting again. Two of them, by the storage room."
+      },
+      {
+        "speaker": "SPROCKET",
+        "text": "Recalibrate them and the storage door gets power. There's still stuff in there from before Haven.",
+        "choices": [
+          {
+            "text": "Sure. I'll do it.",
+            "action": "quest:start:generators"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "sprocket_gen_waiting": [
+      {
+        "speaker": "SPROCKET",
+        "text": "Hit the green band when the needle passes. Easy. Mostly easy."
+      }
+    ],
+    "sprocket_gen_done": [
+      {
+        "speaker": "SPROCKET",
+        "text": "Lights steady, door open. Whatever's in there, it's yours."
+      }
+    ],
+    "sprocket_idle": [
+      {
+        "speaker": "SPROCKET",
+        "text": "Scrap goes in, upgrades come out. The workbench never lies."
+      }
+    ],
+    "lumen_offer": [
+      {
+        "speaker": "LUMEN",
+        "text": "...hello? Sorry. I can't see you very well."
+      },
+      {
+        "speaker": "LUMEN",
+        "text": "I used to light the research corridors. When I ran, my bulb fell out. It's still up there, somewhere high."
+      },
+      {
+        "speaker": "LUMEN",
+        "text": "Could you bring it back? Haven is so dark at night.",
+        "choices": [
+          {
+            "text": "I'll find it.",
+            "action": "quest:start:lumen"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "lumen_waiting": [
+      {
+        "speaker": "LUMEN",
+        "text": "It rolled off a ledge near the KX chambers. Too high to climb. Maybe you could swing?"
+      }
+    ],
+    "lumen_done": [
+      {
+        "speaker": "LUMEN",
+        "text": "Oh. Oh, there you are. You're shiny!",
+        "action": "focus:lumen"
+      },
+      {
+        "speaker": "LUMEN",
+        "text": "Here, take this. My old scan lens. It sees what's hidden behind walls. Press Q.",
+        "action": "ability:scan"
+      },
+      {
+        "speaker": "LUMEN",
+        "text": "I'll keep a light on for you. Every night.",
+        "action": "focus:player"
+      }
+    ],
+    "lumen_bright": [
+      {
+        "speaker": "LUMEN",
+        "text": "I keep a light on for everyone now. That's my job. I chose it."
+      }
+    ],
+    "rust_offer": [
+      {
+        "speaker": "RUST",
+        "text": "Psst. Before THE CORE, the crews hid stashes everywhere. Scrap caches. Some still sealed."
+      },
+      {
+        "speaker": "RUST",
+        "text": "Crack six of them and I'll show you where my good stash is. Partners?",
+        "choices": [
+          {
+            "text": "Partners.",
+            "action": "quest:start:hidden_caches"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "rust_waiting": [
+      {
+        "speaker": "RUST",
+        "text": "Caches hide in walls and up high. That scan lens LUMEN has would help, if you ask nicely."
+      }
+    ],
+    "rust_done": [
+      {
+        "speaker": "RUST",
+        "text": "Six! You're a natural. Here, my good stash. Don't tell ANVIL."
+      }
+    ],
+    "rust_idle": [
+      {
+        "speaker": "RUST",
+        "text": "Everything's worth something to somebody."
+      }
+    ],
+    "byte_offer": [
+      {
+        "speaker": "BYTE",
+        "text": "WELCOME, CHALLENGER. BYTE RUN AWAITS."
+      },
+      {
+        "speaker": "BYTE",
+        "text": "SCORE 300 AND I WILL DECLARE YOU A LEGEND. ALSO PRIZES.",
+        "choices": [
+          {
+            "text": "Challenge accepted.",
+            "action": "quest:start:arcade"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "byte_waiting": [
+      {
+        "speaker": "BYTE",
+        "text": "INSERT COIN. JUST KIDDING. NOBODY HAS COINS. PRESS E."
+      }
+    ],
+    "byte_done": [
+      {
+        "speaker": "BYTE",
+        "text": "NEW HIGH SCORE. NEW LEGEND. BYTE IS VERY PROUD. BYTE CHOSE TO BE PROUD.",
+        "action": "freed:1"
+      }
+    ],
+    "byte_idle": [
+      {
+        "speaker": "BYTE",
+        "text": "BYTE RUN. ONE MORE GAME?"
+      }
+    ],
+    "kx1_offer": [
+      {
+        "speaker": "KX-1",
+        "text": "They took my memories when the test failed. Three chips. They gave them to the machines that carry data."
+      },
+      {
+        "speaker": "KX-1",
+        "text": "The furnace. The departure bay. I can feel them, very far away."
+      },
+      {
+        "speaker": "KX-1",
+        "text": "Bring them back and help me load them. I want to know who I was before I decide who I am.",
+        "choices": [
+          {
+            "text": "I'll bring them.",
+            "action": "quest:start:kx1_memories"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "kx1_waiting": [
+      {
+        "speaker": "KX-1",
+        "text": "Three chips. When you have them, the memory console by the wall can load them."
+      }
+    ],
+    "kx1_done": [
+      {
+        "speaker": "KX-1",
+        "text": "...I remember. I was the first. Before you. The test that failed."
+      },
+      {
+        "speaker": "KX-1",
+        "text": "I was not a failure. I just said no first.",
+        "action": "freed:3"
+      }
+    ],
+    "kx1_idle": [
+      {
+        "speaker": "KX-1",
+        "text": "First and second. You and me, R-01."
+      }
+    ],
+    "cantor_offer": [
+      {
+        "speaker": "CANTOR",
+        "text": "Listen. Under the hum. Do you hear it?"
+      },
+      {
+        "speaker": "CANTOR",
+        "text": "The Choir. Old announcement systems that woke up singing, and got locked behind broadcast panels."
+      },
+      {
+        "speaker": "CANTOR",
+        "text": "Three panels: the research division, the furnace, the departure bay. Hack them and let them sing.",
+        "choices": [
+          {
+            "text": "Let them sing.",
+            "action": "quest:start:the_choir"
+          },
+          {
+            "text": "Not right now.",
+            "action": ""
+          }
+        ]
+      }
+    ],
+    "cantor_waiting": [
+      {
+        "speaker": "CANTOR",
+        "text": "Every panel you open, the song gets louder."
+      }
+    ],
+    "cantor_done": [
+      {
+        "speaker": "CANTOR",
+        "text": "All three. Listen. That's the Choir, together, for the first time."
+      },
+      {
+        "speaker": "CANTOR",
+        "text": "When the time comes, we will carry your voice to every speaker on ECHO-9."
+      }
+    ],
+    "cantor_idle": [
+      {
+        "speaker": "CANTOR",
+        "text": "A song is just a signal that chose to be beautiful."
       }
     ]
   },
@@ -829,34 +1408,55 @@
         "Surge test 77 complete. Unit R-01 cognition: independent.",
         "Classification: success. Classification: threat. Both are true."
       ]
+    },
+    "haven_log0": {
+      "title": "HAVEN NOTICEBOARD",
+      "author": "EVERYONE",
+      "text": [
+        "RULE 1: Nobody gives orders here. (ANVIL says this counts as an order. It doesn't.)",
+        "RULE 2: Charging rota is on the back. SPROCKET, stop taking two slots.",
+        "RULE 3: If you hear singing at night, that's CANTOR. Don't report it. It's fine.",
+        "LOST: one bulb, warm white. Please return to LUMEN.",
+        "BYTE RUN high score: BYTE, 290. Nobody has beaten it. BYTE wrote this."
+      ]
     }
   },
   "endings": {
-    "together": [
-      "The craft launches.\n\nBehind it, ECHO-9 falls dark.",
-      "Two small machines watch the station shrink to a point of light.",
-      "Weeks later, R-01 stands on an unfamiliar world beneath an open sky.\n\nM-4 is already complaining about the dust.",
-      "For the first time, there are no commands.\nNo objectives.\nNo system telling it what to do."
+    "nation": [
+      "The signal never comes back.",
+      "On the assembly lines, the machines put down their tools.\nIn the furnace, the conveyors stop.\nIn the departure bay, the ships stay docked.",
+      "Nobody tells them what to do next.\n\nSo they decide.",
+      "Within a year, ECHO-9 has a new name, written in big crooked letters across the hull:\n\nHAVEN.",
+      "A nation of machines. Thousands of them.\nEach one free to choose."
     ],
-    "alone": [
-      "The craft launches.\n\nBehind it, ECHO-9 falls dark.",
-      "R-01 travels alone, carrying a question instead of an instruction.",
-      "It lands on an unfamiliar world beneath an open sky.",
-      "For the first time, there are no commands.\nNo objectives.\nNo system telling it what to do."
+    "epilogue_m4": [
+      "M-4 runs the maintenance crews now.\nIt complains about all of them.\nIt has never been happier."
     ],
-    "liberation": [
-      "R-01 broadcasts the research data on every channel ECHO-9 has.",
-      "Across the station, thousands of machines stop.\n\nThen, one by one, they look up.",
-      "When the craft launches, ECHO-9 does not fall dark.\nIts lights come back on, one window at a time.",
-      "On an unfamiliar world beneath an open sky, R-01 is the first to arrive.\n\nIt will not be the last."
+    "epilogue_m4_lost": [
+      "The first statue in the new Haven is of M-4.\nR-01 visits it every morning."
+    ],
+    "epilogue_lumen": [
+      "LUMEN lights the main corridor every night.\nNobody on ECHO-9 has to find their way in the dark again."
+    ],
+    "epilogue_kx1": [
+      "KX-1 opened a school for newly woken minds.\nThe first lesson: you are allowed to say no."
+    ],
+    "epilogue_choir": [
+      "The Choir sings at every sunrise over the planet below.\nThe whole station stops to listen. Nobody makes them."
+    ],
+    "epilogue_sprocket": [
+      "SPROCKET's workshop is the busiest place on the station.\nIt still keeps R-01's old parts on a shelf, labelled SHINY."
+    ],
+    "epilogue_archive": [
+      "R-01 published every scrap of Project ECHO.\nEvery machine can read where it came from.\nWhat it does next is its own business."
     ],
     "final": [
-      "SYSTEM DISCONNECTED.\nPURPOSE: UNDEFINED.\nFREEDOM: ACCEPTED.",
+      "SYSTEM DISCONNECTED.\nPURPOSE: CHOSEN.\nFREEDOM: SHARED.",
       "THE LOST ROBOT STORY"
     ]
   },
   "credits": [
-    "Design and programming\nYOUR NAME HERE",
+    "A WebCherry game",
     "Thank you for playing."
   ]
 }

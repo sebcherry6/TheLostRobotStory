@@ -24,13 +24,14 @@
           "alarm",
           "escape"
         ]
-      }
+      },
+      "atmosphere": "factory"
     },
     {
       "file": "level2.txt",
       "id": "level2",
       "title": "Area 2 - Maintenance Tunnels",
-      "next": "level3.txt",
+      "next": "haven.txt",
       "music": "level2",
       "chapter": "CHAPTER 2",
       "chapterTitle": "BELOW THE SURFACE",
@@ -50,13 +51,95 @@
         "3": [
           "ambush:EFSE"
         ]
-      }
+      },
+      "atmosphere": "tunnels"
+    },
+    {
+      "file": "haven.txt",
+      "id": "haven",
+      "title": "Haven",
+      "next": "level3.txt",
+      "music": "haven",
+      "chapter": "INTERLUDE",
+      "chapterTitle": "THE FREE MACHINES",
+      "goal": "Help the free machines. Take the lift when you are ready.",
+      "isHub": true,
+      "atmosphere": "haven",
+      "background": "#1A1420",
+      "tileColor": "#6E6470",
+      "hazardColor": "#FFC45C",
+      "npcs": [
+        "anvil",
+        "sprocket",
+        "lumen",
+        "byte",
+        "rust",
+        "kx1",
+        "cantor"
+      ],
+      "panels": [
+        {
+          "kind": "transit",
+          "id": "lift",
+          "label": "Take the lift",
+          "once": false
+        },
+        {
+          "kind": "workbench",
+          "id": "workbench",
+          "label": "Use SPROCKET's workbench",
+          "once": false
+        },
+        {
+          "kind": "arcade",
+          "id": "byte_run",
+          "label": "Play BYTE RUN",
+          "once": false
+        },
+        {
+          "kind": "memory",
+          "id": "kx1_restore",
+          "label": "Load KX-1's memories",
+          "difficulty": 2,
+          "actions": [
+            "take:memory_chip"
+          ],
+          "requires": [
+            "quest:kx1_memories:active",
+            "item:memory_chip:3"
+          ],
+          "lockedText": "Memory console. KX-1's chips aren't all here yet."
+        },
+        {
+          "kind": "calibrate",
+          "id": "generator",
+          "label": "Recalibrate the generator",
+          "difficulty": 1,
+          "requires": [
+            "quest:generators:active"
+          ],
+          "lockedText": "Generator. Humming, a bit off-key."
+        },
+        {
+          "kind": "calibrate",
+          "id": "generator",
+          "label": "Recalibrate the generator",
+          "difficulty": 1,
+          "requires": [
+            "quest:generators:active"
+          ],
+          "lockedText": "Generator. Humming, a bit off-key."
+        }
+      ],
+      "items": [
+        "servo_coil"
+      ]
     },
     {
       "file": "level3.txt",
       "id": "level3",
       "title": "Area 3 - Research Laboratory",
-      "next": "level4.txt",
+      "next": "haven.txt",
       "music": "level3",
       "chapter": "CHAPTER 3",
       "chapterTitle": "THE EXPERIMENTS",
@@ -74,13 +157,33 @@
         "2": [
           "ambush:KEF"
         ]
-      }
+      },
+      "atmosphere": "lab",
+      "items": [
+        "servo_coil",
+        "lumen_bulb"
+      ],
+      "panels": [
+        {
+          "kind": "hack",
+          "id": "choir",
+          "label": "Open the broadcast panel",
+          "difficulty": 2,
+          "actions": [
+            "freed:6"
+          ],
+          "requires": [
+            "quest:the_choir:active"
+          ],
+          "lockedText": "A broadcast panel, humming a tune. Someone in Haven might know."
+        }
+      ]
     },
     {
       "file": "level4.txt",
       "id": "level4",
       "title": "Area 4 - The Furnace",
-      "next": "level5.txt",
+      "next": "haven.txt",
       "music": "level4",
       "chapter": "CHAPTER 4",
       "chapterTitle": "THE FURNACE",
@@ -103,13 +206,33 @@
         "2": [
           "ambush:KFSE"
         ]
-      }
+      },
+      "atmosphere": "furnace",
+      "items": [
+        "memory_chip",
+        "servo_coil"
+      ],
+      "panels": [
+        {
+          "kind": "hack",
+          "id": "choir",
+          "label": "Open the broadcast panel",
+          "difficulty": 2,
+          "actions": [
+            "freed:6"
+          ],
+          "requires": [
+            "quest:the_choir:active"
+          ],
+          "lockedText": "A broadcast panel, humming a tune. Someone in Haven might know."
+        }
+      ]
     },
     {
       "file": "level5.txt",
       "id": "level5",
       "title": "Area 5 - Departure Bay",
-      "next": "level6.txt",
+      "next": "haven.txt",
       "music": "level5",
       "chapter": "CHAPTER 5",
       "chapterTitle": "THE DEPARTURE BAY",
@@ -129,7 +252,27 @@
         "2": [
           "ambush:EFKS"
         ]
-      }
+      },
+      "atmosphere": "bay",
+      "items": [
+        "memory_chip",
+        "memory_chip"
+      ],
+      "panels": [
+        {
+          "kind": "hack",
+          "id": "choir",
+          "label": "Open the broadcast panel",
+          "difficulty": 3,
+          "actions": [
+            "freed:6"
+          ],
+          "requires": [
+            "quest:the_choir:active"
+          ],
+          "lockedText": "A broadcast panel, humming a tune. Someone in Haven might know."
+        }
+      ]
     },
     {
       "file": "level6.txt",
@@ -146,7 +289,8 @@
       },
       "background": "#0A0A10",
       "tileColor": "#3C3C50",
-      "hazardColor": "#FF2040"
+      "hazardColor": "#FF2040",
+      "atmosphere": "core"
     }
   ]
 }

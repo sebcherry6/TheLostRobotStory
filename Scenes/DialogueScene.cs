@@ -23,6 +23,10 @@ namespace TheLostRobotStory.Scenes
         // called every frame while open (story moments animate the camera, letterbox...)
         private readonly Action<float> _onTick;
 
+        // called when the player picks an answer on a line with choices
+        private readonly Action<DialogueChoice> _onChoice;
+        private int _choice;
+
         private int _index;
         private float _visibleChars;
         private float _time;
@@ -31,8 +35,9 @@ namespace TheLostRobotStory.Scenes
 
         public override bool IsOverlay => true;
 
-        public DialogueScene(IEnumerable<DialogueLine> lines, Action onFinished = null, Action<DialogueLine> onLineStart = null, Action<float> onTick = null)
+        public DialogueScene(IEnumerable<DialogueLine> lines, Action onFinished = null, Action<DialogueLine> onLineStart = null, Action<float> onTick = null, Action<DialogueChoice> onChoice = null)
         {
+            _onChoice = onChoice;
             _lines = lines?.ToList() ?? new List<DialogueLine>();
             _onFinished = onFinished;
             _onLineStart = onLineStart;
@@ -41,7 +46,17 @@ namespace TheLostRobotStory.Scenes
 
         private DialogueLine Current => _lines[_index];
 
-        private Rectangle Box => new Rectangle(40, Scenes.ScreenHeight - 170, Scenes.ScreenWidth - 80, 140);
+        private bool HasChoices => _index < _lines.Count && Current.Choices != null && Current.Choices.Count > 0;
+
+        // the box grows to fit the answers on a line with choices
+        private Rectangle Box
+        {
+            get
+            {
+                int extra = HasChoices ? Current.Choices.Count * 26 + 8 : 0;
+                return new Rectangle(40, Scenes.ScreenHeight - 170 - extra, Scenes.ScreenWidth - 80, 140 + extra);
+            }
+        }
 
         public override void OnEnter()
         {
@@ -59,6 +74,7 @@ namespace TheLostRobotStory.Scenes
                 if (!string.IsNullOrEmpty(Current.Text))
                 {
                     _visibleChars = 0;
+                    _choice = 0;
                     _wrapped = Ui.Wrap(Scenes.Font, Current.Text, Box.Width - 40);
 
                     if (Current.Speaker == "THE CORE")
@@ -93,6 +109,34 @@ namespace TheLostRobotStory.Scenes
             if (after > before && after % 3 == 0 && after < _wrapped.Length)
             {
                 AudioManager.Play(IsCore ? "nexus_blip" : "text_blip", 0.35f, 0.15f);
+            }
+
+            // answers: up/down to pick, confirm to choose
+            if (HasChoices && _visibleChars >= _wrapped.Length)
+            {
+                if (input.MenuUp())
+                {
+                    _choice = (_choice + Current.Choices.Count - 1) % Current.Choices.Count;
+                    AudioManager.Play("ui_move");
+                }
+
+                if (input.MenuDown())
+                {
+                    _choice = (_choice + 1) % Current.Choices.Count;
+                    AudioManager.Play("ui_move");
+                }
+
+                if (input.Confirm() || input.InteractPressed())
+                {
+                    DialogueChoice picked = Current.Choices[_choice];
+                    AudioManager.Play("ui_select");
+
+                    _index++;
+                    _onChoice?.Invoke(picked);
+                    PrepareLine();
+                }
+
+                return;
             }
 
             if (input.Confirm() || input.InteractPressed())
@@ -133,7 +177,15 @@ namespace TheLostRobotStory.Scenes
                 case "ALERT": return new Color(255, 70, 70);
                 case "DATA": return Color.MediumPurple;
                 case "": return Theme.TextDim;
-                default: return new Color(255, 160, 90); // terminal logs / people
+                default:
+                    // Haven NPCs use their own colour from quests.json
+                    foreach (NpcDef npc in QuestBook.Npcs.Values)
+                    {
+                        if (npc.Name == speaker)
+                            return LevelInfo.ParseColor(npc.Color, Theme.Warning);
+                    }
+
+                    return new Color(255, 160, 90); // terminal logs / people
             }
         }
 
@@ -188,7 +240,27 @@ namespace TheLostRobotStory.Scenes
 
             Ui.Text(spriteBatch, font, visible, textPos, textColor);
 
-            if (_visibleChars >= _wrapped.Length && (int)(_time * 2) % 2 == 0)
+            if (HasChoices && _visibleChars >= _wrapped.Length)
+            {
+                // answers listed under the text, the picked one with the < > brackets
+                float y = box.Bottom - 14 - Current.Choices.Count * 26;
+
+                for (int i = 0; i < Current.Choices.Count; i++)
+                {
+                    bool selected = i == _choice;
+                    Vector2 at = new Vector2(box.X + 40, y + i * 26);
+
+                    if (selected)
+                    {
+                        Vector2 size = font.MeasureString(Ui.Safe(Current.Choices[i].Text));
+                        Ui.Rect(spriteBatch, new Rectangle((int)at.X - 22, (int)at.Y - 3, (int)size.X + 44, (int)size.Y + 6), Theme.SurfaceRaised);
+                        Ui.Text(spriteBatch, font, ">", new Vector2(at.X - 16, at.Y), Theme.AccentLight);
+                    }
+
+                    Ui.Text(spriteBatch, font, Current.Choices[i].Text, at, selected ? Theme.Text : Theme.TextDim);
+                }
+            }
+            else if (_visibleChars >= _wrapped.Length && (int)(_time * 2) % 2 == 0)
             {
                 Ui.Text(spriteBatch, Theme.Mono, "[E] NEXT >", new Vector2(box.Right - 110, box.Bottom - 26), Theme.AccentLight);
             }

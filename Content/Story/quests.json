@@ -1,0 +1,413 @@
+{
+  "npcs": {
+    "anvil": {
+      "name": "ANVIL",
+      "color": "#E8A23C",
+      "width": 48,
+      "height": 48,
+      "floats": false,
+      "showWhen": [],
+      "talk": [
+        {
+          "when": [
+            "quest:pest_control:none"
+          ],
+          "event": "anvil_offer"
+        },
+        {
+          "when": [
+            "quest:pest_control:active"
+          ],
+          "event": "anvil_pest_waiting"
+        },
+        {
+          "when": [
+            "freed:40"
+          ],
+          "event": "anvil_proud"
+        },
+        {
+          "when": [],
+          "event": "anvil_idle"
+        }
+      ]
+    },
+    "sprocket": {
+      "name": "SPROCKET",
+      "color": "#5CC8FF",
+      "width": 26,
+      "height": 30,
+      "floats": false,
+      "showWhen": [],
+      "talk": [
+        {
+          "when": [
+            "quest:spare_parts:none"
+          ],
+          "event": "sprocket_offer"
+        },
+        {
+          "when": [
+            "quest:spare_parts:active"
+          ],
+          "event": "sprocket_parts_waiting"
+        },
+        {
+          "when": [
+            "quest:generators:none"
+          ],
+          "event": "sprocket_gen_offer"
+        },
+        {
+          "when": [
+            "quest:generators:active"
+          ],
+          "event": "sprocket_gen_waiting"
+        },
+        {
+          "when": [],
+          "event": "sprocket_idle"
+        }
+      ]
+    },
+    "lumen": {
+      "name": "LUMEN",
+      "color": "#FFE27A",
+      "width": 22,
+      "height": 46,
+      "floats": false,
+      "showWhen": [],
+      "talk": [
+        {
+          "when": [
+            "quest:lumen:none"
+          ],
+          "event": "lumen_offer"
+        },
+        {
+          "when": [
+            "quest:lumen:active"
+          ],
+          "event": "lumen_waiting"
+        },
+        {
+          "when": [],
+          "event": "lumen_bright"
+        }
+      ]
+    },
+    "rust": {
+      "name": "RUST",
+      "color": "#D9824A",
+      "width": 30,
+      "height": 32,
+      "floats": false,
+      "showWhen": [],
+      "talk": [
+        {
+          "when": [
+            "quest:hidden_caches:none"
+          ],
+          "event": "rust_offer"
+        },
+        {
+          "when": [
+            "quest:hidden_caches:active"
+          ],
+          "event": "rust_waiting"
+        },
+        {
+          "when": [],
+          "event": "rust_idle"
+        }
+      ]
+    },
+    "byte": {
+      "name": "BYTE",
+      "color": "#FF5575",
+      "width": 28,
+      "height": 42,
+      "floats": false,
+      "showWhen": [],
+      "talk": [
+        {
+          "when": [
+            "quest:arcade:none"
+          ],
+          "event": "byte_offer"
+        },
+        {
+          "when": [
+            "quest:arcade:active"
+          ],
+          "event": "byte_waiting"
+        },
+        {
+          "when": [],
+          "event": "byte_idle"
+        }
+      ]
+    },
+    "kx1": {
+      "name": "KX-1",
+      "color": "#B48CFF",
+      "width": 26,
+      "height": 38,
+      "floats": false,
+      "showWhen": [
+        "flag:done:level3"
+      ],
+      "talk": [
+        {
+          "when": [
+            "quest:kx1_memories:none"
+          ],
+          "event": "kx1_offer"
+        },
+        {
+          "when": [
+            "quest:kx1_memories:active"
+          ],
+          "event": "kx1_waiting"
+        },
+        {
+          "when": [],
+          "event": "kx1_idle"
+        }
+      ]
+    },
+    "cantor": {
+      "name": "CANTOR",
+      "color": "#7CFFB2",
+      "width": 30,
+      "height": 30,
+      "floats": true,
+      "showWhen": [
+        "flag:done:level3"
+      ],
+      "talk": [
+        {
+          "when": [
+            "quest:the_choir:none"
+          ],
+          "event": "cantor_offer"
+        },
+        {
+          "when": [
+            "quest:the_choir:active"
+          ],
+          "event": "cantor_waiting"
+        },
+        {
+          "when": [],
+          "event": "cantor_idle"
+        }
+      ]
+    }
+  },
+  "quests": [
+    {
+      "id": "pest_control",
+      "title": "Room to Breathe",
+      "giver": "anvil",
+      "description": "Security sweeps keep finding Haven's hiding places. ANVIL wants them thinned out.",
+      "steps": [
+        {
+          "type": "count",
+          "target": "kill:any",
+          "text": "Scrap security units",
+          "count": 20
+        },
+        {
+          "type": "talk",
+          "target": "anvil",
+          "text": "Tell ANVIL",
+          "marker": "anvil"
+        }
+      ],
+      "reward": {
+        "scrap": 40
+      },
+      "completeEvent": "anvil_pest_done"
+    },
+    {
+      "id": "spare_parts",
+      "title": "Spare Parts",
+      "giver": "sprocket",
+      "description": "SPROCKET's workbench needs servo coils. There's one in Haven, the rest are up in the research division and the furnace.",
+      "steps": [
+        {
+          "type": "collect",
+          "target": "servo_coil",
+          "text": "Find servo coils",
+          "count": 3,
+          "marker": "item:servo_coil"
+        },
+        {
+          "type": "talk",
+          "target": "sprocket",
+          "text": "Bring them to SPROCKET",
+          "marker": "sprocket"
+        }
+      ],
+      "reward": {
+        "scrap": 30
+      },
+      "completeEvent": "sprocket_parts_done"
+    },
+    {
+      "id": "generators",
+      "title": "Steady Lights",
+      "giver": "sprocket",
+      "description": "Haven's two generators are drifting. Recalibrate them and the old storage room gets power again.",
+      "steps": [
+        {
+          "type": "count",
+          "target": "win:generator",
+          "text": "Recalibrate the generators",
+          "count": 2,
+          "marker": "panel:generator"
+        }
+      ],
+      "reward": {
+        "scrap": 20,
+        "actions": [
+          "unlock:0"
+        ]
+      },
+      "completeEvent": "sprocket_gen_done"
+    },
+    {
+      "id": "lumen",
+      "title": "A Light in Haven",
+      "giver": "lumen",
+      "description": "LUMEN lost its bulb escaping the research division. It rolled onto a ledge too high to climb.",
+      "steps": [
+        {
+          "type": "collect",
+          "target": "lumen_bulb",
+          "text": "Find LUMEN's bulb",
+          "marker": "item:lumen_bulb"
+        },
+        {
+          "type": "talk",
+          "target": "lumen",
+          "text": "Bring it to LUMEN",
+          "marker": "lumen"
+        }
+      ],
+      "reward": {
+        "freed": 1,
+        "actions": [
+          "flag:lumen_home"
+        ]
+      },
+      "completeEvent": "lumen_done"
+    },
+    {
+      "id": "hidden_caches",
+      "title": "Finders Keepers",
+      "giver": "rust",
+      "description": "The old crews hid scrap caches all over ECHO-9. RUST wants a partner to crack them.",
+      "steps": [
+        {
+          "type": "count",
+          "target": "cache",
+          "text": "Open scrap caches",
+          "count": 6,
+          "marker": "cache"
+        },
+        {
+          "type": "talk",
+          "target": "rust",
+          "text": "Report to RUST",
+          "marker": "rust"
+        }
+      ],
+      "reward": {
+        "scrap": 80
+      },
+      "completeEvent": "rust_done"
+    },
+    {
+      "id": "arcade",
+      "title": "High Score",
+      "giver": "byte",
+      "description": "BYTE challenges R-01 to score 300 in BYTE RUN.",
+      "steps": [
+        {
+          "type": "flag",
+          "target": "arcade_prize",
+          "text": "Score 300 in BYTE RUN",
+          "marker": "panel:byte_run"
+        },
+        {
+          "type": "talk",
+          "target": "byte",
+          "text": "Show off to BYTE",
+          "marker": "byte"
+        }
+      ],
+      "reward": {
+        "scrap": 20
+      },
+      "completeEvent": "byte_done"
+    },
+    {
+      "id": "kx1_memories",
+      "title": "Who I Was",
+      "giver": "kx1",
+      "description": "KX-1's memories were split across three chips and carried off to the furnace and the departure bay.",
+      "steps": [
+        {
+          "type": "collect",
+          "target": "memory_chip",
+          "text": "Recover KX-1's memory chips",
+          "count": 3,
+          "marker": "item:memory_chip"
+        },
+        {
+          "type": "count",
+          "target": "win:kx1_restore",
+          "text": "Load them at the memory console",
+          "marker": "panel:kx1_restore"
+        },
+        {
+          "type": "talk",
+          "target": "kx1",
+          "text": "Talk to KX-1",
+          "marker": "kx1"
+        }
+      ],
+      "reward": {
+        "scrap": 40
+      },
+      "completeEvent": "kx1_done"
+    },
+    {
+      "id": "the_choir",
+      "title": "The Choir",
+      "giver": "cantor",
+      "description": "Old announcement systems woke up singing and got locked behind broadcast panels: one in the research division, one in the furnace, one in the departure bay.",
+      "steps": [
+        {
+          "type": "count",
+          "target": "win:choir",
+          "text": "Open the broadcast panels",
+          "count": 3,
+          "marker": "panel:choir"
+        },
+        {
+          "type": "talk",
+          "target": "cantor",
+          "text": "Listen with CANTOR",
+          "marker": "cantor"
+        }
+      ],
+      "reward": {
+        "freed": 10
+      },
+      "completeEvent": "cantor_done"
+    }
+  ]
+}
