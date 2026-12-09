@@ -1411,35 +1411,47 @@ namespace TheLostRobotStory.Scenes
             // the world is drawn to an off-screen target first so the screen
             // effects (glitch, colour split) can bend it afterwards
             bool effects = BeginSceneTarget();
+            bool deep = Use25D;
 
-            // ---------------- BACKGROUND ----------------
-            DrawBackground(spriteBatch);
-            DrawAtmosphereBack(spriteBatch);
-
-            DrawMotes(spriteBatch, far: true);
-
-            // ---------------- WORLD ----------------
             Level.View = ViewRect(96);
+            Level.HideTiles = deep;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);
+            if (deep)
+            {
+                DrawWorld25D(spriteBatch, cameraMatrix);
+            }
+            else
+            {
+                // ---------------- BACKGROUND ----------------
+                DrawBackground(spriteBatch);
+                DrawAtmosphereBack(spriteBatch);
 
-            _gameManager.Draw(spriteBatch);
-            DrawDebris(spriteBatch);
-            _particles.Draw(spriteBatch, TextureManager.Pixel);
+                DrawMotes(spriteBatch, far: true);
 
-            spriteBatch.End();
+                // ---------------- WORLD ----------------
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);
 
-            // ---------------- LIGHT (additive glow) ----------------
-            spriteBatch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: cameraMatrix);
-            DrawLights(spriteBatch);
-            DrawRings(spriteBatch);
-            spriteBatch.End();
+                _gameManager.Draw(spriteBatch);
+                DrawDebris(spriteBatch);
+                _particles.Draw(spriteBatch, TextureManager.Pixel);
+
+                spriteBatch.End();
+
+                // ---------------- LIGHT (additive glow) ----------------
+                spriteBatch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: cameraMatrix);
+                DrawLights(spriteBatch);
+                DrawRings(spriteBatch);
+                spriteBatch.End();
+            }
 
             // ---------------- ATMOSPHERE ----------------
             spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
             DrawMotes(spriteBatch, far: false);
             DrawAtmosphereFront(spriteBatch);
-            spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White);
+
+            if (!deep)
+                spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White);
+
             spriteBatch.End();
 
             EndSceneTarget(spriteBatch, effects);
@@ -1794,8 +1806,17 @@ namespace TheLostRobotStory.Scenes
         {
             Rectangle area = new Rectangle((int)(centre.X - width / 2f), (int)(centre.Y - height / 2f), (int)width, (int)height);
 
-            if (Level.IsVisible(area))
-                spriteBatch.Draw(Theme.Glow, area, color);
+            if (!Level.IsVisible(area))
+                return;
+
+            // 2.5D: every glow becomes a real light that reaches further than the old sprite did
+            if (_collectLights)
+            {
+                _renderer.AddLight(centre, Math.Max(width, height) * 0.9f + 30f, color, LightGain);
+                return;
+            }
+
+            spriteBatch.Draw(Theme.Glow, area, _hazeOnly ? color * 0.3f : color);
         }
 
         private void DrawLights(SpriteBatch spriteBatch)

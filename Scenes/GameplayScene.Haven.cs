@@ -91,6 +91,7 @@ namespace TheLostRobotStory.Scenes
 
                         RefreshNpcs();
             SetupAtmosphere();
+            SetupRenderer();
 
             // coming home: Haven reacts to the area R-01 just finished (plays once each)
             if (Info.IsHub && _save.SeenStoryEvents.Contains(StartEventId()))

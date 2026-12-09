@@ -107,6 +107,28 @@ namespace TheLostRobotStory.World
         // Empty = draw everything.
         public Rectangle View = Rectangle.Empty;
 
+        // 2.5D mode builds the walls as 3D geometry, so the flat tiles are skipped
+        public bool HideTiles;
+
+        // goes up every time a cell turns solid or open (gates, bulkheads...),
+        // so the 2.5D shadow map knows when to refresh
+        public int SolidVersion { get; private set; }
+
+        public int CellsWide => WidthInPixels / TileSize;
+        public int CellsHigh => HeightInPixels / TileSize;
+
+        public bool IsSolidCell(int x, int y) => _solidCells.Contains(new Point(x, y));
+
+        // walls that never change: what the 3D mesh is built from
+        public bool IsStaticSolid(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= CellsWide || y >= CellsHigh)
+                return true;
+
+            Point p = new Point(x, y);
+            return _solidCells.Contains(p) && !_gateCells.Contains(p) && !_blockCells.Contains(p);
+        }
+
         // per-area tileset: tile_<level>.png / tile_top_<level>.png, falling back to tile.png
         private Texture2D _tileTexture;
         private Texture2D _tileTopTexture;
@@ -498,11 +520,13 @@ namespace TheLostRobotStory.World
                 {
                     _solids.Remove(rect);
                     _solidCells.Remove(c);
+                    SolidVersion++;
                 }
                 else
                 {
                     _solids.Add(rect);
                     _solidCells.Add(c);
+                    SolidVersion++;
                 }
             }
         }
@@ -605,6 +629,7 @@ namespace TheLostRobotStory.World
                     _closedGates.Add(gate);
                     _solids.Add(gate);
                     _solidCells.Add(new Point(gate.X / TileSize, gate.Y / TileSize));
+                    SolidVersion++;
                 }
             }
             else
@@ -613,6 +638,7 @@ namespace TheLostRobotStory.World
                 {
                     _solids.Remove(gate);
                     _solidCells.Remove(new Point(gate.X / TileSize, gate.Y / TileSize));
+                    SolidVersion++;
                 }
 
                 _closedGates.Clear();
@@ -690,7 +716,9 @@ namespace TheLostRobotStory.World
         public void Draw(SpriteBatch spriteBatch)
         {
             DrawProps(spriteBatch);
-            DrawSolids(spriteBatch);
+
+            if (!HideTiles)
+                DrawSolids(spriteBatch);
 
             float t = Sprites.Time;
 

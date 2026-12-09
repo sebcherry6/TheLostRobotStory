@@ -501,6 +501,10 @@ namespace TheLostRobotStory.Scenes
                 () => Settings.Fullscreen = !Settings.Fullscreen,
                 dir => Settings.Fullscreen = !Settings.Fullscreen);
             AddDynamic(
+                () => "Graphics: " + Settings.Graphics,
+                () => Settings.Graphics = NextGraphics(Settings.Graphics, 1),
+                dir => Settings.Graphics = NextGraphics(Settings.Graphics, dir));
+            AddDynamic(
                 () => "Screen effects: " + (Settings.ScreenEffects ? "On" : "Off"),
                 () => Settings.ScreenEffects = !Settings.ScreenEffects,
                 dir => Settings.ScreenEffects = !Settings.ScreenEffects);
@@ -517,6 +521,15 @@ namespace TheLostRobotStory.Scenes
         }
 
         protected override void OnBack() => Close();
+
+        private static readonly string[] GraphicsLevels = { "Classic", "Low", "Medium", "High" };
+
+        private static string NextGraphics(string current, int direction)
+        {
+            int i = Array.IndexOf(GraphicsLevels, current);
+            if (i < 0) i = 2;
+            return GraphicsLevels[(i + (direction < 0 ? -1 : 1) + GraphicsLevels.Length) % GraphicsLevels.Length];
+        }
 
         private void Close()
         {
