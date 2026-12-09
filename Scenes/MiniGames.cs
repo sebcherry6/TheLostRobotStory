@@ -83,7 +83,7 @@ namespace TheLostRobotStory.Scenes
         {
             Rectangle panel = Panel;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * 0.82f);
             Theme.Panel(spriteBatch, panel, Theme.Accent, 0.97f);
@@ -687,7 +687,7 @@ namespace TheLostRobotStory.Scenes
             Rectangle screen = new Rectangle(w / 2 - 320, h / 2 - 180, 640, 360);
             Color green = Theme.Positive;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * 0.85f);
 

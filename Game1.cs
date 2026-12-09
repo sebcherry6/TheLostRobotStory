@@ -29,7 +29,10 @@ namespace TheLostRobotStory
                 PreferredBackBufferHeight = 720,
 
                 // the 2.5D renderer needs several render targets at once and half-float light buffers
-                GraphicsProfile = GraphicsProfile.HiDef
+                GraphicsProfile = GraphicsProfile.HiDef,
+
+                // fullscreen = a borderless window the size of the monitor (no mode switch, alt-tab friendly)
+                HardwareModeSwitch = false
             };
 
             Content.RootDirectory = "Content";
@@ -88,6 +91,7 @@ namespace TheLostRobotStory
         public void ApplySettings(GameSettings settings)
         {
             Settings = settings;
+            ApplyResolution(settings);
 
             AudioManager.SetVolumes(settings.MusicVolume, settings.SfxVolume);
 
@@ -102,7 +106,44 @@ namespace TheLostRobotStory
             {
                 _graphics.IsFullScreen = settings.Fullscreen;
                 _graphics.ApplyChanges();
+                Display.Update(GraphicsDevice);
             }
+        }
+
+        // fullscreen runs at the monitor's own resolution (borderless), the window at the chosen size.
+        // The layout stays 1280x720 either way; Display scales it to fit.
+        private void ApplyResolution(GameSettings settings)
+        {
+            Point size;
+
+            if (settings.Fullscreen)
+            {
+                DisplayMode mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                size = new Point(mode.Width, mode.Height);
+            }
+            else
+            {
+                size = ParseSize(settings.WindowSize);
+            }
+
+            if (_graphics.PreferredBackBufferWidth != size.X || _graphics.PreferredBackBufferHeight != size.Y)
+            {
+                _graphics.PreferredBackBufferWidth = size.X;
+                _graphics.PreferredBackBufferHeight = size.Y;
+                _graphics.ApplyChanges();
+            }
+
+            Display.Update(GraphicsDevice);
+        }
+
+        private static Point ParseSize(string text)
+        {
+            string[] parts = (text ?? "").Split('x');
+
+            if (parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h) && w >= 640 && h >= 360)
+                return new Point(w, h);
+
+            return new Point(Display.VirtualWidth, Display.VirtualHeight);
         }
 
         protected override void Update(GameTime gameTime)
@@ -118,7 +159,13 @@ namespace TheLostRobotStory
 
         protected override void Draw(GameTime gameTime)
         {
-            GraphicsDevice.Clear(BackgroundColor);
+            Display.Update(GraphicsDevice);
+
+            // black bars where the screen isn't 16:9, the game's background inside
+            GraphicsDevice.Clear(Color.Black);
+            _spriteBatch.Begin();
+            _spriteBatch.Draw(TextureManager.Pixel, Display.Area, BackgroundColor);
+            _spriteBatch.End();
 
             _scenes.Draw(_spriteBatch);
 

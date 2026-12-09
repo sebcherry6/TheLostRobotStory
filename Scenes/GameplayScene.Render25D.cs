@@ -37,7 +37,7 @@ namespace TheLostRobotStory.Scenes
             // ---- G-buffer: 3D walls first, then everything on the gameplay plane
             _renderer.BeginFrame(cameraMatrix);
 
-            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp,
+            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, Sprites.WorldSampler,
                 DepthStencilState.None, RasterizerState.CullNone, _renderer.SpriteEffect, cameraMatrix);
             _gameManager.Draw(spriteBatch);
             spriteBatch.End();

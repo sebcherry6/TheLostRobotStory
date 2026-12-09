@@ -1621,3 +1621,15 @@
 /processor:EffectProcessor
 /processorParam:DebugMode=Auto
 /build:Effects/Deferred.fx
+
+#begin Textures/player_hd.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=True
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Textures/player_hd.png

@@ -36,8 +36,9 @@ namespace TheLostRobotStory.Scenes
         public SpriteFont Font { get; }
 
         public GraphicsDevice GraphicsDevice => Game.GraphicsDevice;
-        public int ScreenWidth => GraphicsDevice.Viewport.Width;
-        public int ScreenHeight => GraphicsDevice.Viewport.Height;
+        // the layout size, not the real resolution (see Display)
+        public int ScreenWidth => Display.VirtualWidth;
+        public int ScreenHeight => Display.VirtualHeight;
         public Rectangle Screen => new Rectangle(0, 0, ScreenWidth, ScreenHeight);
 
         public bool IsEmpty => _stack.Count == 0 && _pending.Count == 0;

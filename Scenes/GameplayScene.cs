@@ -1406,7 +1406,8 @@ namespace TheLostRobotStory.Scenes
 
             Matrix cameraMatrix =
                 _camera.GetViewMatrix() *
-                Matrix.CreateTranslation((float)Math.Round(_shakeOffset.X), (float)Math.Round(_shakeOffset.Y), 0);
+                Matrix.CreateTranslation((float)Math.Round(_shakeOffset.X), (float)Math.Round(_shakeOffset.Y), 0) *
+                Display.Transform;
 
             // the world is drawn to an off-screen target first so the screen
             // effects (glitch, colour split) can bend it afterwards
@@ -1429,7 +1430,7 @@ namespace TheLostRobotStory.Scenes
                 DrawMotes(spriteBatch, far: true);
 
                 // ---------------- WORLD ----------------
-                spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);
+                spriteBatch.Begin(samplerState: Sprites.WorldSampler, transformMatrix: cameraMatrix);
 
                 _gameManager.Draw(spriteBatch);
                 DrawDebris(spriteBatch);
@@ -1445,7 +1446,7 @@ namespace TheLostRobotStory.Scenes
             }
 
             // ---------------- ATMOSPHERE ----------------
-            spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Display.Transform);
             DrawMotes(spriteBatch, far: false);
             DrawAtmosphereFront(spriteBatch);
 
@@ -1457,7 +1458,7 @@ namespace TheLostRobotStory.Scenes
             EndSceneTarget(spriteBatch, effects);
 
             // ---------------- SCREEN EFFECTS + UI ----------------
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             if (_alarm)
             {
@@ -1776,7 +1777,7 @@ namespace TheLostRobotStory.Scenes
 
             if (far)
             {
-                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
                 begun = true;
             }
 
@@ -1990,7 +1991,7 @@ namespace TheLostRobotStory.Scenes
 
             float cameraX = -_camera.Position.X;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Info.BackgroundColor);
 
