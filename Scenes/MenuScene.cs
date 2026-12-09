@@ -115,7 +115,7 @@ namespace TheLostRobotStory.Scenes
             float centerX = Scenes.ScreenWidth / 2f;
             float maxWidth = Scenes.ScreenWidth * 0.8f;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             DrawBackground(spriteBatch);
 
@@ -366,7 +366,7 @@ namespace TheLostRobotStory.Scenes
             int drawWidth = Math.Max(1, (int)(texture.Width * scale));
             int offset = -(int)(scroll % drawWidth);
 
-            for (int x = offset; x < spriteBatch.GraphicsDevice.Viewport.Width; x += drawWidth)
+            for (int x = offset; x < Display.VirtualWidth; x += drawWidth)
                 spriteBatch.Draw(texture, new Rectangle(x, 0, drawWidth + 1, screenH), Color.White);
         }
 
@@ -501,6 +501,10 @@ namespace TheLostRobotStory.Scenes
                 () => Settings.Fullscreen = !Settings.Fullscreen,
                 dir => Settings.Fullscreen = !Settings.Fullscreen);
             AddDynamic(
+                () => "Window size: " + Settings.WindowSize,
+                () => Settings.WindowSize = NextWindowSize(Settings.WindowSize, 1),
+                dir => Settings.WindowSize = NextWindowSize(Settings.WindowSize, dir));
+            AddDynamic(
                 () => "Graphics: " + Settings.Graphics,
                 () => Settings.Graphics = NextGraphics(Settings.Graphics, 1),
                 dir => Settings.Graphics = NextGraphics(Settings.Graphics, dir));
@@ -523,6 +527,14 @@ namespace TheLostRobotStory.Scenes
         protected override void OnBack() => Close();
 
         private static readonly string[] GraphicsLevels = { "Classic", "Low", "Medium", "High" };
+
+        private static string NextWindowSize(string current, int direction)
+        {
+            string[] sizes = Array.ConvertAll(Display.WindowSizes, p => $"{p.X}x{p.Y}");
+            int i = Array.IndexOf(sizes, current);
+            if (i < 0) i = 0;
+            return sizes[(i + (direction < 0 ? -1 : 1) + sizes.Length) % sizes.Length];
+        }
 
         private static string NextGraphics(string current, int direction)
         {

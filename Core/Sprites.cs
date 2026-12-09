@@ -11,6 +11,16 @@ namespace TheLostRobotStory.Core
     // texture.Width / frameWidth (optionally limited with maxFrames).
     public static class Sprites
     {
+        // pixel art stays crisp when scaled up, and the high-res rendered sheets
+        // (which have mipmaps) scale down smoothly instead of shimmering
+        public static readonly SamplerState WorldSampler = new SamplerState
+        {
+            Filter = TextureFilter.PointMipLinear,
+            AddressU = TextureAddressMode.Clamp,
+            AddressV = TextureAddressMode.Clamp,
+            AddressW = TextureAddressMode.Clamp
+        };
+
         // Shared animation clock (advanced by GameplayScene, frozen while paused)
         public static float Time { get; private set; }
 

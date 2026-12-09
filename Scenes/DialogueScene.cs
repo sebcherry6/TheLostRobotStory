@@ -226,7 +226,7 @@ namespace TheLostRobotStory.Scenes
             if (Current.Speaker == "ALERT")
                 textColor = (int)(_time * 4) % 2 == 0 ? Theme.AccentLight : Theme.Text;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Theme.Panel(spriteBatch, box, color, 0.95f);
 
@@ -318,7 +318,7 @@ namespace TheLostRobotStory.Scenes
             float fadeOut = _time > Duration ? 1f - MathHelper.Clamp((_time - Duration) / 0.6f, 0f, 1f) : 1f;
             float text = fadeIn * fadeOut;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * fadeOut);
 
@@ -423,7 +423,7 @@ namespace TheLostRobotStory.Scenes
         {
             SpriteFont font = Scenes.Font;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background);
 

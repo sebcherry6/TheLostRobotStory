@@ -44,7 +44,7 @@ namespace TheLostRobotStory.Scenes
             float rise = (1f - fadeIn) * 12f;
             Vector2 centre = new Vector2(w / 2f, h * 0.44f + rise);
 
-            spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background);
 

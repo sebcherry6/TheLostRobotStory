@@ -1898,6 +1898,11 @@ namespace TheLostRobotStory.Entities
             _animation.Play("idle");
         }
 
+        // 1 for the old 32px sheet, 3 for the 96px rendered one (6 frames across either way).
+        // Everything about R-01's size and position works in 32px units and divides by this.
+        private static int SheetScale =>
+            TextureManager.Player == null ? 1 : Math.Max(1, TextureManager.Player.Width / 192);
+
         private void AddRow(
             string name,
             int row,
@@ -1905,7 +1910,7 @@ namespace TheLostRobotStory.Entities
             float frameTime,
             bool loop)
         {
-            const int frameSize = 32;
+            int frameSize = 32 * SheetScale;
 
             List<Rectangle> frames = new();
 
@@ -2038,16 +2043,18 @@ namespace TheLostRobotStory.Entities
                 bool[] mask = PixelCollision.Mask(texture);
                 int left = 32, right = 0, top = 32, bottom = 0;
 
-                // union of the idle and run frames (rows 0 and 1)
-                for (int y = 0; y < Math.Min(64, texture.Height); y++)
+                int s = SheetScale, frame = 32 * s;
+
+                // union of the idle and run frames (rows 0 and 1), measured in 32px units
+                for (int y = 0; y < Math.Min(frame * 2, texture.Height); y++)
                 {
                     for (int x = 0; x < texture.Width; x++)
                     {
                         if (!mask[y * texture.Width + x])
                             continue;
 
-                        int fx = x % 32;
-                        int fy = y % 32;
+                        int fx = (x % frame) / s;
+                        int fy = (y % frame) / s;
 
                         left = Math.Min(left, fx);
                         right = Math.Max(right, fx + 1);
@@ -2073,17 +2080,18 @@ namespace TheLostRobotStory.Entities
         // where the 32x32 frame goes so the body sits exactly on the hitbox
         private Rectangle SpriteDestination(Rectangle frame)
         {
-            Rectangle body = _spriteBody ?? new Rectangle(0, 0, frame.Width, frame.Height);
+            Rectangle body = _spriteBody ?? new Rectangle(0, 0, frame.Width / SheetScale, frame.Height / SheetScale);
 
+            int s = SheetScale;
             float bodyCentre = body.X + body.Width / 2f;
 
             if (FacingDirection == -1)
-                bodyCentre = frame.Width - bodyCentre;
+                bodyCentre = frame.Width / s - bodyCentre;
 
             int x = (int)Math.Round(position.X + size.X / 2f - bodyCentre);
             int y = (int)Math.Round(position.Y + size.Y - body.Bottom);
 
-            return new Rectangle(x, y, frame.Width, frame.Height);
+            return new Rectangle(x, y, frame.Width / s, frame.Height / s);
         }
 
         private void UpdateGhosts(float dt)

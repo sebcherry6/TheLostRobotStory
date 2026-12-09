@@ -73,7 +73,7 @@ namespace TheLostRobotStory.Scenes
             SpriteFont mono = Theme.Mono;
             List<QuestDef> entries = Entries;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * 0.86f);
             Theme.Panel(spriteBatch, panel, Theme.Accent, 0.97f);

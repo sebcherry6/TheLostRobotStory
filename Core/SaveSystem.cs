@@ -126,6 +126,9 @@ namespace TheLostRobotStory.Core
 
         // Classic = the old flat look, Low/Medium/High = the 2.5D lit world
         public string Graphics { get; set; } = "Medium";
+
+        // window size when not fullscreen (fullscreen always uses the monitor's resolution)
+        public string WindowSize { get; set; } = "1280x720";
         public List<string> EndingsSeen { get; set; } = new();
     }
 

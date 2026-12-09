@@ -127,7 +127,8 @@ namespace TheLostRobotStory.Core
             // Every texture is optional: drop the PNG into Content/Textures,
             // add it in the MGCB editor and it is picked up automatically.
             // Missing files simply return null (placeholder rectangles are drawn).
-            Player = TryLoad(content, "Textures/player");
+            // the 3x rendered sheet wins over the old pixel-art one
+            Player = TryLoad(content, "Textures/player_hd") ?? TryLoad(content, "Textures/player");
             Enemy = TryLoad(content, "Textures/enemy");
             Boss = TryLoad(content, "Textures/boss");
             Projectile = TryLoad(content, "Textures/projectile");

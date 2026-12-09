@@ -203,7 +203,7 @@ namespace TheLostRobotStory.Scenes
 
         private void DrawAtmosphereBack(SpriteBatch spriteBatch)
         {
-            spriteBatch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp);
+            spriteBatch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: Display.Transform);
             _atmosphere.DrawBack(spriteBatch, Info.HazardTint);
             spriteBatch.End();
         }
@@ -306,9 +306,10 @@ namespace TheLostRobotStory.Scenes
             GraphicsDevice device = Scenes.GraphicsDevice;
             device.SetRenderTarget(null);
 
-            Rectangle screen = Scenes.Screen;
+            // the target is in real screen pixels, so these blits are too
+            Rectangle screen = new Rectangle(0, 0, Display.Width, Display.Height);
             float glitch = MathHelper.Clamp(_glitch * 4f, 0f, 1f);
-            int split = (int)Math.Round(glitch * 6f);
+            int split = (int)Math.Round(glitch * 6f * Display.Scale);
 
             // the scene itself
             spriteBatch.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.PointClamp);
@@ -334,8 +335,8 @@ namespace TheLostRobotStory.Scenes
                 for (int i = 0; i < 4; i++)
                 {
                     int y = random.Next(screen.Height);
-                    int sliceH = 4 + random.Next(18);
-                    int offset = random.Next(-24, 25);
+                    int sliceH = (int)((4 + random.Next(18)) * Display.Scale);
+                    int offset = (int)(random.Next(-24, 25) * Display.Scale);
 
                     spriteBatch.Draw(_sceneTarget, new Rectangle(offset, y, screen.Width, sliceH), new Rectangle(0, y, screen.Width, sliceH), Color.White);
                 }
@@ -344,7 +345,8 @@ namespace TheLostRobotStory.Scenes
             }
 
             // grain and scanlines: subtle, they give the image some texture
-            spriteBatch.Begin(samplerState: SamplerState.PointWrap);
+            spriteBatch.Begin(samplerState: SamplerState.PointWrap, transformMatrix: Display.Transform);
+            screen = Scenes.Screen;
 
             Random grain = new Random((int)(_fxTime * 24));
             Rectangle grainSource = new Rectangle(grain.Next(256), grain.Next(256), screen.Width / 2, screen.Height / 2);

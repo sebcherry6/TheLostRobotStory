@@ -137,6 +137,11 @@ GBufferOut SpritePS(SpriteIn input)
     float lo = min(albedo.r, min(albedo.g, albedo.b));
     float glow = smoothstep(0.55, 0.9, hi) * smoothstep(0.3, 0.65, hi - lo) * SpriteGlow;
 
+    // ...but not orange/yellow paint (R-01's panel and hands, hazard stripes)
+    float greenShare = albedo.g / max(hi, 0.01);
+    float paint = step(hi - 0.001, albedo.r) * smoothstep(0.12, 0.22, greenShare) * (1 - smoothstep(0.75, 0.92, greenShare)) * step(albedo.b, albedo.g);
+    glow *= 1 - paint * 0.9;
+
     GBufferOut o;
     o.Albedo = float4(albedo, SpriteMetal);
     o.Normal = float4(normal * 0.5 + 0.5, SpriteRough);
