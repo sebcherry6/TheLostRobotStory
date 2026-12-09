@@ -123,6 +123,9 @@ namespace TheLostRobotStory.Core
 
         // film grain, scanlines and the glitch effect when R-01 gets hit
         public bool ScreenEffects { get; set; } = true;
+
+        // Classic = the old flat look, Low/Medium/High = the 2.5D lit world
+        public string Graphics { get; set; } = "Medium";
         public List<string> EndingsSeen { get; set; } = new();
     }
 

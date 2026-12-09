@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using TheLostRobotStory.Core;
+using TheLostRobotStory.Render;
 using TheLostRobotStory.Scenes;
 using TheLostRobotStory.Story;
 
@@ -25,7 +26,10 @@ namespace TheLostRobotStory
             _graphics = new GraphicsDeviceManager(this)
             {
                 PreferredBackBufferWidth = 1280,
-                PreferredBackBufferHeight = 720
+                PreferredBackBufferHeight = 720,
+
+                // the 2.5D renderer needs several render targets at once and half-float light buffers
+                GraphicsProfile = GraphicsProfile.HiDef
             };
 
             Content.RootDirectory = "Content";
@@ -44,6 +48,7 @@ namespace TheLostRobotStory
             _spriteBatch = new SpriteBatch(GraphicsDevice);
 
             TextureManager.Load(Content, GraphicsDevice);
+            Renderer25D.Initialize(GraphicsDevice, Content);
             AudioManager.Initialize(Content);
             AudioManager.Preload();
             StoryData.Load();
@@ -51,6 +56,12 @@ namespace TheLostRobotStory
             LevelDatabase.Load();
 
             ApplySettings(SaveSystem.LoadSettings());
+
+            // start making every area's materials in the background while the menu is up
+            // (only slow the very first time, after that they come from the cache)
+            if (Renderer25D.Instance.Available)
+                foreach (string area in new[] { "factory", "tunnels", "haven", "lab", "furnace", "bay", "core" })
+                    Materials.Prepare(area);
 
             // UIFont is the fallback; the WebCherry fonts are picked up once they're in Content/Fonts
             SpriteFont fallback = Content.Load<SpriteFont>("UIFont");
@@ -79,6 +90,13 @@ namespace TheLostRobotStory
             Settings = settings;
 
             AudioManager.SetVolumes(settings.MusicVolume, settings.SfxVolume);
+
+            if (Renderer25D.Instance != null)
+            {
+                GraphicsQuality quality = System.Enum.TryParse(settings.Graphics, out GraphicsQuality q) ? q : GraphicsQuality.Medium;
+                Renderer25D.Instance.Quality = quality;
+                Materials.TextureSize = quality == GraphicsQuality.High ? 512 : 256;
+            }
 
             if (_graphics.IsFullScreen != settings.Fullscreen)
             {
