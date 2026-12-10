@@ -270,6 +270,8 @@ namespace TheLostRobotStory.Scenes
 
             if (custom != null)
                 spriteBatch.Draw(custom, Scenes.Screen, Color.White);
+            else if (TextureManager.Get("Menu/menu_far") != null)
+                DrawHallScene(spriteBatch, w, h);
             else if (TextureManager.Get("Backgrounds/level1_far") != null)
                 DrawMenuScene(spriteBatch, w, h);
             else
@@ -281,6 +283,127 @@ namespace TheLostRobotStory.Scenes
 
             Rectangle panel = new Rectangle(w / 2 - 240, (int)(h * 0.45f) - 22, 480, Items.Count * 34 + 38);
             Theme.Panel(spriteBatch, panel, Theme.Accent, 0.88f);
+        }
+
+        // =====================================================
+        // ASSEMBLY HALL (rendered backdrop)
+        // Three tileable layers from Tools/Generators/menu_blender.py scroll at
+        // different speeds, the belt at the same speed R-01 runs.
+        // =====================================================
+
+        private const float BeltSpeed = 118f;
+
+        private void DrawHallScene(SpriteBatch spriteBatch, int w, int h)
+        {
+            // the big rendered layers want smooth filtering, the rest of the menu stays crisp
+            spriteBatch.End();
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Display.Transform);
+
+            DrawScrollingLayer(spriteBatch, TextureManager.Get("Menu/menu_far"), Time * 14f, h);
+            DrawDust(spriteBatch, w, h);
+            DrawScrollingLayer(spriteBatch, TextureManager.Get("Menu/menu_mid"), Time * 46f, h);
+            DrawScrollingLayer(spriteBatch, TextureManager.Get("Menu/menu_front"), Time * BeltSpeed, h);
+
+            // the belt's top edge is 1.23m up a 9m-tall render
+            int floorY = (int)(h * (1f - 1.23f / 9f));
+            Color lit = new Color(228, 220, 208);
+
+            // ---- R-01 running against the belt
+            Texture2D player = TextureManager.Player;
+            Vector2 feet = new Vector2(w * 0.26f, floorY + 1);
+
+            if (player != null)
+            {
+                Shadow(spriteBatch, feet, 56);
+                int frame = (int)(Time / 0.08f) % 6;
+                Rectangle source = Sprites.FrameRect(player, frame, 32, 32, 1);
+                spriteBatch.Draw(player, new Rectangle((int)feet.X - 48, (int)feet.Y - 96, 96, 96), source, lit);
+            }
+
+            // ---- M-4 hovering behind, a little in the dark
+            Texture2D m4 = TextureManager.Get("m4");
+
+            if (m4 != null)
+            {
+                float bob = (float)Math.Sin(Time * 3f) * 8f;
+                Rectangle dest = new Rectangle((int)feet.X - 150, (int)(feet.Y - 175 + bob), 78, 78);
+                Sprites.DrawFrame(spriteBatch, m4, dest, (int)(Time * 6f) % 4, new Color(200, 195, 190), 26);
+            }
+
+            // ---- ceiling turret tracking them
+            Texture2D turret = TextureManager.Get("turret");
+
+            if (turret != null)
+            {
+                int s = Sprites.ScaleOf(turret);
+                Vector2 pivot = new Vector2(w * 0.8f, 42);
+                Vector2 aim = feet + new Vector2(0, -48) - pivot;
+                float angle = (float)Math.Atan2(aim.Y, aim.X);
+                float cycle = Time % 3f;
+                int headFrame = cycle < 0.08f ? 3 : cycle < 0.22f ? 4 : cycle > 2.2f ? 2 : 1;
+
+                spriteBatch.Draw(turret, new Rectangle((int)pivot.X - 42, 0, 84, 84), Sprites.FrameRect(turret, 0, 28), lit);
+                spriteBatch.Draw(turret, pivot, Sprites.FrameRect(turret, headFrame, 28), lit, angle, new Vector2(14 * s, 14 * s), 3f / s, SpriteEffects.None, 0f);
+
+                if (headFrame == 2)
+                {
+                    float length = aim.Length() - 40f;
+                    spriteBatch.Draw(TextureManager.Pixel, pivot, null, Color.Red * 0.35f, angle, new Vector2(0, 0.5f), new Vector2(length, 2), SpriteEffects.None, 0f);
+                }
+            }
+
+            // ---- low fog over the belt
+            for (int i = 0; i < 6; i++)
+            {
+                float drift = (Time * (12f + i * 5f) + i * 230f) % (w + 400) - 200;
+                spriteBatch.Draw(Theme.Glow, new Rectangle((int)drift - 160, floorY - 46 + i * 6, 520, 90), new Color(70, 76, 90) * 0.10f);
+            }
+
+            // the power dips now and then
+            float flicker = Time % 7.3f;
+            if (flicker > 6.9f && flicker < 7.05f || flicker > 7.12f && flicker < 7.18f)
+                Ui.Rect(spriteBatch, Scenes.Screen, Color.Black * 0.35f);
+
+            DrawPrecalcStatus(spriteBatch, h);
+
+            spriteBatch.End();
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
+        }
+
+        private static void Shadow(SpriteBatch spriteBatch, Vector2 feet, int width) =>
+            spriteBatch.Draw(Theme.Glow, new Rectangle((int)feet.X - width / 2, (int)feet.Y - 6, width, 12), Color.Black * 0.6f);
+
+        // dust drifting through the lamp light
+        private void DrawDust(SpriteBatch spriteBatch, int w, int h)
+        {
+            for (int i = 0; i < 70; i++)
+            {
+                float seed = i * 12.9898f;
+                float x = ((seed * 43758.5453f) % 1f) * (w + 200) - Time * (6f + i % 7) * 2f;
+                x = ((x % (w + 200)) + w + 200) % (w + 200) - 100;
+                float y = ((seed * 7919.31f) % 1f) * h * 0.8f + (float)Math.Sin(Time * 0.6f + i) * 14f;
+                float twinkle = 0.35f + 0.65f * (0.5f + 0.5f * (float)Math.Sin(Time * (1.2f + i % 5 * 0.3f) + i));
+                int size = 1 + i % 3;
+                spriteBatch.Draw(TextureManager.Pixel, new Rectangle((int)x, (int)y, size, size), new Color(255, 214, 160) * (0.22f * twinkle));
+            }
+        }
+
+        // .kkrieger would show its precalc bar here; so do we, while the 2.5D materials are made
+        private static void DrawPrecalcStatus(SpriteBatch spriteBatch, int h)
+        {
+            if (Render.Renderer25D.Instance == null || !Render.Renderer25D.Instance.Available)
+                return;
+
+            string[] areas = { "factory", "tunnels", "haven", "lab", "furnace", "bay", "core" };
+            float total = 0;
+            foreach (string area in areas)
+                total += Render.Materials.Progress(area);
+            total /= areas.Length;
+
+            if (total >= 1f)
+                return;
+
+            Ui.Text(spriteBatch, Theme.Mono, $"PRECALCULATING MATERIALS {(int)(total * 100)}%", new Vector2(24, h - 34), Theme.TextMuted);
         }
 
         private void DrawMenuScene(SpriteBatch spriteBatch, int w, int h)

@@ -79,8 +79,9 @@ namespace TheLostRobotStory.World
 
             if (texture != null)
             {
-                int frames = Math.Max(1, texture.Width / Def.Width);
-                Rectangle source = new Rectangle((int)(_time * 5f) % frames * Def.Width, 0, Def.Width, Math.Min(Def.Height, texture.Height));
+                int s = Sprites.ScaleOf(texture);
+                int frames = Math.Max(1, texture.Width / (Def.Width * s));
+                Rectangle source = new Rectangle((int)(_time * 5f) % frames * Def.Width * s, 0, Def.Width * s, Math.Min(Def.Height * s, texture.Height));
 
                 if (IsPlayerNear)
                     Sprites.DrawOutline(spriteBatch, texture, Bounds, source, accent * 0.9f, flip);

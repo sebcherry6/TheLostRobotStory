@@ -177,8 +177,9 @@ namespace TheLostRobotStory.Entities
 
         protected Rectangle SheetFrame(Texture2D texture, int row, int frame)
         {
-            int fw = (int)size.X;
-            int fh = (int)size.Y;
+            int s = Sprites.ScaleOf(texture);
+            int fw = (int)size.X * s;
+            int fh = (int)size.Y * s;
             int rows = Math.Max(1, texture.Height / fh);
             int count = Math.Max(1, texture.Width / fw);
 
