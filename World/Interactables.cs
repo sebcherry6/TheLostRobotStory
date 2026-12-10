@@ -293,8 +293,9 @@ namespace TheLostRobotStory.World
 
             if (texture != null)
             {
-                int frame = (int)(_life * 10f) % Math.Max(1, texture.Width / 8);
-                spriteBatch.Draw(texture, Position, new Rectangle(frame * 8, 0, 8, 8), Color.White, 0f, new Vector2(4, 4), 1f, SpriteEffects.None, 0f);
+                int s = Sprites.ScaleOf(texture);
+                int frame = (int)(_life * 10f) % Sprites.FrameCount(texture, 8);
+                spriteBatch.Draw(texture, Position, Sprites.FrameRect(texture, frame, 8), Color.White, 0f, new Vector2(4 * s, 4 * s), 1f / s, SpriteEffects.None, 0f);
                 return;
             }
 
@@ -538,7 +539,10 @@ namespace TheLostRobotStory.World
 
             if (texture != null)
             {
-                spriteBatch.Draw(texture, visible, new Rectangle(0, hidden * texture.Height / 32, Math.Min(32, texture.Width), texture.Height - hidden * texture.Height / 32), Kind == BlockKind.KeyDoor ? Color.Lerp(Color.White, light, 0.5f) : Color.White);
+                // the shutter slides up into the ceiling, so the bottom of the art stays visible
+                int cut = hidden * texture.Height / 32;
+                Rectangle source = new Rectangle(0, cut, Math.Min(32 * Sprites.ScaleOf(texture), texture.Width), texture.Height - cut);
+                spriteBatch.Draw(texture, visible, source, Kind == BlockKind.KeyDoor ? Color.Lerp(Color.White, light, 0.5f) : Color.White);
                 return;
             }
 

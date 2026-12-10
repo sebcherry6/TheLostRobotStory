@@ -60,14 +60,96 @@ namespace TheLostRobotStory.Core
         // PANELS
         // =====================================================
 
-        // dark surface, hairline border, accent bar on the left edge
+        // Dark glass panel to sit over the lit 2.5D world: soft shadow underneath, a slight
+        // top-to-bottom gradient, cut corners, a faint highlight along the top edge and an
+        // accent strip with a glow on the left. Every overlay in the game goes through here.
         public static void Panel(SpriteBatch spriteBatch, Rectangle rect, Color? accent = null, float alpha = 0.92f)
         {
-            Ui.Rect(spriteBatch, rect, Surface * alpha);
-            Ui.Border(spriteBatch, rect, Line, 1);
+            const int cut = 10;
+
+            // shadow, so the panel lifts off busy backgrounds (stacked layers: no texture
+            // needed, so it looks the same whatever sampler the caller uses)
+            for (int k = 4; k >= 1; k--)
+            {
+                Rectangle shadow = rect;
+                shadow.Inflate(k * 4, k * 4);
+                shadow.Offset(0, 5);
+                Chamfered(spriteBatch, shadow, cut + k * 2, shadow.Y, shadow.Bottom, Color.Black * (0.12f * alpha));
+            }
+
+            // body in eight bands, lighter at the top
+            const int bands = 8;
+            for (int i = 0; i < bands; i++)
+            {
+                int y0 = rect.Y + rect.Height * i / bands, y1 = rect.Y + rect.Height * (i + 1) / bands;
+                Color c = Color.Lerp(SurfaceRaised, Background, i / (float)(bands - 1)) * alpha;
+                Chamfered(spriteBatch, rect, cut, y0, y1, c);
+            }
+
+            // faint scan lines
+            for (int y = rect.Y + 3; y < rect.Bottom - 2; y += 3)
+                Chamfered(spriteBatch, rect, cut, y, y + 1, Color.Black * (0.12f * alpha));
+
+            // outline: hairline round the cut shape, a brighter edge along the top
+            Color line = Line * alpha;
+            Ui.Rect(spriteBatch, new Rectangle(rect.X + cut, rect.Y, rect.Width - cut, 1), Color.Lerp(Line, Text, 0.25f) * alpha);
+            Ui.Rect(spriteBatch, new Rectangle(rect.X, rect.Bottom - 1, rect.Width - cut, 1), line);
+            Ui.Rect(spriteBatch, new Rectangle(rect.X, rect.Y + cut, 1, rect.Height - cut), line);
+            Ui.Rect(spriteBatch, new Rectangle(rect.Right - 1, rect.Y, 1, rect.Height - cut), line);
+            Ui.Line(spriteBatch, new Vector2(rect.X, rect.Y + cut), new Vector2(rect.X + cut, rect.Y), line, 1f);
+            Ui.Line(spriteBatch, new Vector2(rect.Right - cut, rect.Bottom), new Vector2(rect.Right, rect.Bottom - cut), line, 1f);
 
             if (accent.HasValue)
-                Ui.Rect(spriteBatch, new Rectangle(rect.X, rect.Y, 3, rect.Height), accent.Value);
+            {
+                Color a = accent.Value;
+                Rectangle strip = new Rectangle(rect.X, rect.Y + cut + 2, 3, rect.Height - cut * 2 - 4);
+                Ui.Rect(spriteBatch, new Rectangle(strip.X, strip.Y, 9, strip.Height), a * (0.07f * alpha));
+                Ui.Rect(spriteBatch, new Rectangle(strip.X, strip.Y, 5, strip.Height), a * (0.1f * alpha));
+                Ui.Rect(spriteBatch, strip, a * alpha);
+
+                // code-bracket ticks on the two square corners
+                Ui.Rect(spriteBatch, new Rectangle(rect.Right - 14, rect.Y + 3, 11, 1), a * (0.8f * alpha));
+                Ui.Rect(spriteBatch, new Rectangle(rect.Right - 4, rect.Y + 3, 1, 8), a * (0.8f * alpha));
+                Ui.Rect(spriteBatch, new Rectangle(rect.X + 3, rect.Bottom - 4, 11, 1), a * (0.5f * alpha));
+                Ui.Rect(spriteBatch, new Rectangle(rect.X + 3, rect.Bottom - 11, 1, 8), a * (0.5f * alpha));
+            }
+        }
+
+        // the rows y0..y1 of a rectangle whose top-left and bottom-right corners are cut off
+        public static void Chamfered(SpriteBatch spriteBatch, Rectangle rect, int cut, int y0, int y1, Color color)
+        {
+            for (int y = y0; y < y1;)
+            {
+                int fromTop = y - rect.Y, fromBottom = rect.Bottom - 1 - y;
+
+                if (fromTop >= cut && fromBottom >= cut)
+                {
+                    // straight part: one rectangle down to the next corner
+                    int end = Math.Min(y1, rect.Bottom - cut);
+                    Ui.Rect(spriteBatch, new Rectangle(rect.X, y, rect.Width, end - y), color);
+                    y = end;
+                    continue;
+                }
+
+                int left = fromTop < cut ? cut - fromTop : 0;
+                int right = fromBottom < cut ? cut - fromBottom : 0;
+                Ui.Rect(spriteBatch, new Rectangle(rect.X + left, y, rect.Width - left - right, 1), color);
+                y++;
+            }
+        }
+
+        // a highlighted row (menu choice, dialogue answer): cut corners, accent edge, soft glow
+        public static void Highlight(SpriteBatch spriteBatch, Rectangle row, Color accent, float pulse = 1f)
+        {
+            for (int k = 3; k >= 1; k--)
+            {
+                Rectangle halo = row;
+                halo.Inflate(k * 3, k * 2);
+                Chamfered(spriteBatch, halo, 6 + k, halo.Y, halo.Bottom, accent * (0.05f * pulse));
+            }
+            Chamfered(spriteBatch, row, 6, row.Y, row.Bottom, SurfaceRaised * 0.95f);
+            Chamfered(spriteBatch, row, 6, row.Y, row.Y + 1, Color.Lerp(SurfaceRaised, Text, 0.2f));
+            Ui.Rect(spriteBatch, new Rectangle(row.X, row.Y + 6, 3, row.Height - 6), accent);
         }
 
         // little "< >" corner brackets around a rectangle - the code-cherry motif

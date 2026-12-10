@@ -48,7 +48,7 @@ namespace TheLostRobotStory.Scenes
             AddWorldLights();
             _collectLights = false;
 
-            _renderer.Resolve();
+            _renderer.Resolve(Sprites.Time);
 
             // ---- things that glow or fly about stay unlit, drawn on top
             spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);

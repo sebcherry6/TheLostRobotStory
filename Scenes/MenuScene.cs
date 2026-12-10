@@ -156,8 +156,7 @@ namespace TheLostRobotStory.Scenes
                     Rectangle row = new Rectangle((int)(centerX - size.X / 2f) - 36, (int)rowY - 5, (int)size.X + 72, (int)size.Y + 10);
                     float pulse = 0.75f + 0.25f * (float)Math.Sin(Time * 5f);
 
-                    Ui.Rect(spriteBatch, row, Theme.SurfaceRaised * 0.9f);
-                    Ui.Rect(spriteBatch, new Rectangle(row.X, row.Y, 3, row.Height), Theme.Accent);
+                    Theme.Highlight(spriteBatch, row, Theme.Accent, pulse);
 
                     Ui.Text(spriteBatch, font, "<", new Vector2(row.X + 12, rowY), Theme.AccentLight * pulse, itemScale);
                     Ui.Text(spriteBatch, font, ">", new Vector2(row.Right - 12 - font.MeasureString(">").X * itemScale, rowY), Theme.AccentLight * pulse, itemScale);

@@ -30,8 +30,23 @@ namespace TheLostRobotStory.World
 
             if (texture != null)
             {
-                Sprites.Draw(spriteBatch, texture, Bounds, stopped ? Color.Gray : Color.White, frameWidth: 32, fps: stopped ? 0f : 7f,
-                    effects: Direction < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None);
+                // one 32px piece per tile so the rollers don't get stretched along long belts
+                int frame = Sprites.AnimFrame(texture, 32, stopped ? 0f : 7f);
+                Rectangle source = Sprites.FrameRect(texture, frame, 32);
+                SpriteEffects flip = Direction < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+                Color tint = stopped ? Color.Gray : Color.White;
+
+                for (int x = Bounds.X; x < Bounds.Right; x += 32)
+                {
+                    int w = Math.Min(32, Bounds.Right - x);
+                    Rectangle part = source;
+                    part.Width = source.Width * w / 32;
+
+                    if (flip != SpriteEffects.None)
+                        part.X += source.Width - part.Width;
+
+                    spriteBatch.Draw(texture, new Rectangle(x, Bounds.Y, w, Bounds.Height), part, tint, 0f, Vector2.Zero, flip, 0f);
+                }
                 return;
             }
 

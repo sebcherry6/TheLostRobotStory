@@ -37,45 +37,73 @@ namespace TheLostRobotStory
             SpriteFont mono = Theme.Mono;
             float time = Sprites.Time;
 
-            // ---------- status card
-            int pipsWidth = player.MaxHealth * 18;
-            int cardWidth = Math.Max(280, 96 + pipsWidth);
-            Rectangle card = new Rectangle(14, 12, cardWidth, rebootsLeft >= 0 ? 86 : 62);
+            // ---------- status card: portrait, energy cells, current upgrade, reboots
+            int cellsWidth = player.MaxHealth * 19;
+            int cardWidth = Math.Max(300, 92 + cellsWidth + 16);
+            Rectangle card = new Rectangle(14, 12, cardWidth, rebootsLeft >= 0 ? 100 : 78);
 
             Theme.Panel(spriteBatch, card, Theme.Accent);
 
-            Ui.Text(spriteBatch, mono, "R-01", new Vector2(card.X + 14, card.Y + 10), Theme.Text);
+            // R-01's face in a little monitor frame (the rendered sheet halves neatly to 48px)
+            Rectangle frame = new Rectangle(card.X + 14, card.Y + 12, 56, 56);
+            Theme.Chamfered(spriteBatch, frame, 5, frame.Y, frame.Bottom, Theme.Background);
+            Ui.Border(spriteBatch, frame, Theme.Info * 0.35f, 1);
+            Texture2D sheet = TextureManager.Player;
 
-            // health: filled accent pips, the last one pulses when it's all you have left
-            for (int i = 0; i < player.MaxHealth; i++)
+            if (sheet != null)
             {
-                Rectangle pip = new Rectangle(card.X + 70 + i * 18, card.Y + 12, 12, 12);
-                bool full = i < player.Health;
-                Color color = full ? Theme.Accent : Theme.Line;
-
-                if (full && player.Health == 1)
-                    color *= 0.6f + 0.4f * (float)Math.Sin(time * 10f);
-
-                Ui.Rect(spriteBatch, pip, color);
-
-                if (full)
-                    Ui.Rect(spriteBatch, new Rectangle(pip.X + 2, pip.Y + 2, 4, 3), Theme.AccentLight);
+                bool critical = player.Health == 1;
+                Color tint = critical ? Color.Lerp(Color.White, Theme.Accent, 0.5f + 0.5f * (float)Math.Sin(time * 10f)) : Color.White;
+                spriteBatch.Draw(sheet, new Rectangle(frame.X + 4, frame.Y + 6, 48, 48), Sprites.FrameRect(sheet, 0, 32, 32), tint);
             }
 
-            Ui.Text(spriteBatch, mono, UpgradeName(player.EvolutionStage), new Vector2(card.X + 14, card.Y + 36), Theme.TextDim);
+            // scan line sweeping down the monitor
+            int sweep = (int)(time * 30f) % frame.Height;
+            Ui.Rect(spriteBatch, new Rectangle(frame.X + 1, frame.Y + sweep, frame.Width - 2, 1), Theme.Info * 0.25f);
 
-            // reboots: spare respawns before the area restarts
+            int textX = frame.Right + 14;
+            Ui.Text(spriteBatch, mono, "R-01", new Vector2(textX, card.Y + 10), Theme.Text);
+            Ui.Text(spriteBatch, mono, player.Health == 1 ? "CRITICAL" : "ONLINE", new Vector2(textX + 52, card.Y + 10),
+                player.Health == 1 ? Theme.AccentLight : Theme.Positive * 0.8f);
+
+            // energy cells: lit ones glow, the last one flickers when it's all you have left
+            for (int i = 0; i < player.MaxHealth; i++)
+            {
+                Rectangle cell = new Rectangle(textX + i * 19, card.Y + 32, 16, 10);
+                bool full = i < player.Health;
+
+                if (!full)
+                {
+                    Ui.Rect(spriteBatch, cell, Theme.Line);
+                    continue;
+                }
+
+                float flicker = player.Health == 1 ? 0.6f + 0.4f * (float)Math.Sin(time * 10f) : 1f;
+                Rectangle halo = cell;
+                halo.Inflate(2, 2);
+                Ui.Rect(spriteBatch, halo, Theme.Accent * (0.18f * flicker));
+                Ui.Rect(spriteBatch, cell, Theme.Accent * flicker);
+                Ui.Rect(spriteBatch, new Rectangle(cell.X, cell.Y, cell.Width, 2), Theme.AccentLight * flicker);
+            }
+
+            Ui.Text(spriteBatch, mono, UpgradeName(player.EvolutionStage), new Vector2(textX, card.Y + 50), Theme.TextDim);
+
+            // reboots: spare respawns before the area restarts, drawn as little batteries
             if (rebootsLeft >= 0)
             {
-                Ui.Text(spriteBatch, mono, "REBOOTS", new Vector2(card.X + 14, card.Y + 60), Theme.TextMuted);
+                Ui.Rect(spriteBatch, new Rectangle(card.X + 14, card.Y + 76, card.Width - 28, 1), Theme.Line);
+                Ui.Text(spriteBatch, mono, "REBOOTS", new Vector2(card.X + 14, card.Y + 80), Theme.TextMuted);
 
                 for (int i = 0; i < maxReboots; i++)
                 {
-                    Rectangle cell = new Rectangle(card.X + 100 + i * 20, card.Y + 62, 14, 10);
-                    Color color = i < rebootsLeft ? Theme.Positive : Theme.Line;
+                    Rectangle cell = new Rectangle(card.X + 100 + i * 22, card.Y + 83, 15, 9);
+                    bool left = i < rebootsLeft;
+                    Color color = left ? Theme.Positive : Theme.Line;
 
-                    Ui.Rect(spriteBatch, cell, color);
-                    Ui.Rect(spriteBatch, new Rectangle(cell.Right, cell.Y + 3, 2, 4), color);
+                    Ui.Border(spriteBatch, cell, color, 1);
+                    if (left)
+                        Ui.Rect(spriteBatch, new Rectangle(cell.X + 2, cell.Y + 2, cell.Width - 4, cell.Height - 4), color);
+                    Ui.Rect(spriteBatch, new Rectangle(cell.Right, cell.Y + 3, 2, 3), color);
                 }
             }
 
@@ -100,7 +128,10 @@ namespace TheLostRobotStory
                 Ui.Border(spriteBatch, check, done ? Theme.Positive : Theme.TextDim, 1);
 
                 if (done)
-                    Ui.Rect(spriteBatch, new Rectangle(check.X + 2, check.Y + 2, 6, 6), Theme.Positive);
+                {
+                    Ui.Line(spriteBatch, new Vector2(check.X + 2, check.Y + 5), new Vector2(check.X + 4, check.Y + 8), Theme.Positive, 2f);
+                    Ui.Line(spriteBatch, new Vector2(check.X + 4, check.Y + 8), new Vector2(check.X + 9, check.Y + 1), Theme.Positive, 2f);
+                }
 
                 Ui.Text(spriteBatch, mono, text, new Vector2(box.X + 32, rowY), done ? Theme.TextMuted : Theme.Text);
             }

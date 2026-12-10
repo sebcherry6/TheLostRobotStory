@@ -593,6 +593,10 @@ namespace TheLostRobotStory.World
                 if (!IsVisible(dest))
                     continue;
 
+                // in 2.5D the lamps and wall pipes are part of the 3D level mesh
+                if (HideTiles && (sheetName == "lamp" || sheetName == "wall_pipe"))
+                    continue;
+
                 Texture2D texture = TextureManager.Get(sheetName);
 
                 if (texture != null)

@@ -31,7 +31,7 @@ namespace TheLostRobotStory.Render
     // and a recessed back wall. Gameplay still happens on the flat z = 0 plane.
     //
     //    camera  --->   z = Front (block faces)   z = 0 (R-01)   z = Back (back wall)
-    public sealed class LevelMesh : IDisposable
+    public sealed partial class LevelMesh : IDisposable
     {
         public const float Front = 20f;
         public const float Bevel = 5f;
@@ -47,34 +47,44 @@ namespace TheLostRobotStory.Render
             public Rectangle Bounds;
             public VertexBuffer Vertices;
             public IndexBuffer Indices;
-            public readonly int[] Start = new int[4];
-            public readonly int[] Count = new int[4];
+            public readonly int[] Start = new int[SurfaceCount];
+            public readonly int[] Count = new int[SurfaceCount];
         }
+
+        private static readonly int SurfaceCount = Enum.GetValues<Surface>().Length;
 
         private readonly List<ChunkData> _chunks = new();
 
         public static LevelMesh Build(GraphicsDevice device, Level level)
         {
             LevelMesh mesh = new LevelMesh();
+            Generate(level, (builders, bounds) => mesh.Upload(device, builders, bounds));
+            return mesh;
+        }
+
+        // builds the geometry chunk by chunk and hands each one over
+        private static void Generate(Level level, Action<Builder[], Rectangle> chunkReady)
+        {
             int w = level.CellsWide, h = level.CellsHigh;
+            var dressing = new DressContext(level);
 
             for (int cy0 = -Margin; cy0 < h + Margin; cy0 += Chunk)
             {
                 for (int cx0 = -Margin; cx0 < w + Margin; cx0 += Chunk)
                 {
-                    var builders = new Builder[4];
-                    for (int i = 0; i < 4; i++) builders[i] = new Builder();
+                    var builders = new Builder[SurfaceCount];
+                    for (int i = 0; i < SurfaceCount; i++) builders[i] = new Builder();
 
                     for (int cy = cy0; cy < Math.Min(cy0 + Chunk, h + Margin); cy++)
                         for (int cx = cx0; cx < Math.Min(cx0 + Chunk, w + Margin); cx++)
+                        {
                             AddCell(level, builders, cx, cy);
+                            Dress(dressing, builders, cx, cy);
+                        }
 
-                    mesh.Upload(device, builders,
-                        new Rectangle(cx0 * Cell - 64, cy0 * Cell - 64, Chunk * Cell + 128, Chunk * Cell + 128));
+                    chunkReady(builders, new Rectangle(cx0 * Cell - 64, cy0 * Cell - 64, Chunk * Cell + 128, Chunk * Cell + 128));
                 }
             }
-
-            return mesh;
         }
 
         private static void AddCell(Level level, Builder[] b, int cx, int cy)
@@ -182,7 +192,7 @@ namespace TheLostRobotStory.Render
             var indices = new int[indexCount];
             int v = 0, i = 0;
 
-            for (int s = 0; s < 4; s++)
+            for (int s = 0; s < SurfaceCount; s++)
             {
                 chunk.Start[s] = i;
                 chunk.Count[s] = builders[s].Indices.Count;
@@ -229,6 +239,18 @@ namespace TheLostRobotStory.Render
         {
             public readonly List<WorldVertex> Vertices = new();
             public readonly List<int> Indices = new();
+
+            // one vertex with its texture position already in world units
+            public int Vertex(Vector3 p, Vector3 n, Vector3 t, Vector2 uv, float shade = 1f)
+            {
+                Add(p, n, t, uv, shade);
+                return Vertices.Count - 1;
+            }
+
+            public void Tri(int a, int b, int c)
+            {
+                Indices.Add(a); Indices.Add(b); Indices.Add(c);
+            }
 
             public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector3 tangent,
                 Func<Vector3, Vector2> uv, float sa = 1f, float sb = 1f, float sc = 1f, float sd = 1f)
