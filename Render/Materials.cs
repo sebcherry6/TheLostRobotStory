@@ -72,7 +72,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(22, 26, 24)), (0.6f, C(58, 64, 58)), (1f, C(86, 92, 82))),
                 Rust = C(70, 58, 34), Grime = C(26, 44, 30), Paint = C(60, 80, 60), Glow = C(80, 230, 200),
                 PaintChance = 0.05f, RustAmount = 0.35f, GlowDensity = 0.3f, Wet = 0.55f,
-                Ambient = new Vector3(0.05f, 0.08f, 0.08f), Fog = new Vector3(0.04f, 0.07f, 0.07f), FogDensity = 0.0026f, Scatter = 1.1f,
+                Ambient = new Vector3(0.05f, 0.08f, 0.08f), Fog = new Vector3(0.04f, 0.07f, 0.07f), FogDensity = 0.0026f, Scatter = 1.1f, Exposure = 1.2f,
                 Lift = new Vector3(0.00f, 0.01f, 0.01f), Gain = new Vector3(0.92f, 1.02f, 1.0f)
             },
             "lab" => new Palette
@@ -102,7 +102,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(20, 22, 28)), (0.6f, C(60, 64, 74)), (1f, C(96, 100, 110))),
                 Rust = C(90, 64, 44), Grime = C(18, 20, 26), Paint = C(36, 62, 110), Glow = C(150, 200, 255),
                 PaintChance = 0.5f, RustAmount = 0.25f, GlowDensity = 0.7f, Wet = 0.2f,
-                Ambient = new Vector3(0.05f, 0.06f, 0.10f), Fog = new Vector3(0.03f, 0.05f, 0.10f),
+                Ambient = new Vector3(0.05f, 0.06f, 0.10f), Fog = new Vector3(0.03f, 0.05f, 0.10f), Exposure = 1.12f,
                 Gain = new Vector3(0.92f, 0.98f, 1.1f)
             },
             "core" => new Palette
@@ -112,7 +112,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(8, 8, 10)), (0.6f, C(28, 26, 30)), (1f, C(50, 46, 52))),
                 Rust = C(40, 20, 24), Grime = C(4, 4, 6), Paint = C(30, 26, 34), Glow = C(255, 40, 70),
                 PaintChance = 0.1f, RustAmount = 0.05f, GlowDensity = 1.4f, Wet = 0.6f, Traces = true,
-                Ambient = new Vector3(0.05f, 0.03f, 0.04f), Fog = new Vector3(0.08f, 0.02f, 0.04f), FogDensity = 0.002f, Scatter = 0.8f, HeatHaze = 0.25f,
+                Ambient = new Vector3(0.05f, 0.03f, 0.04f), Fog = new Vector3(0.08f, 0.02f, 0.04f), FogDensity = 0.002f, Scatter = 0.8f, HeatHaze = 0.25f, Exposure = 1.2f,
                 Bloom = 1.0f, Saturation = 0.9f, Gain = new Vector3(1.06f, 0.94f, 0.98f)
             },
             "haven" => new Palette

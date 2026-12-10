@@ -147,8 +147,9 @@ namespace TheLostRobotStory.Core
 
             UpdateMachines();
 
+            // CollectedItems holds the ones already handed over to their owner
             foreach (ItemPickup item in CurrentLevel._items)
-                item.Collected = Save.Items.Contains(item.Key);
+                item.Collected = Save.Items.Contains(item.Key) || Save.CollectedItems.Contains(item.Key);
 
             foreach (Keycard card in CurrentLevel._keycards)
                 card.Collected = Save.Items.Contains(card.Key);

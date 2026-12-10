@@ -1726,7 +1726,8 @@ namespace TheLostRobotStory.Entities
         public override void Draw(
             SpriteBatch spriteBatch)
         {
-            Color tint = Color.Lerp(Color.White, EvolutionTint(), 0.18f);
+            // the rendered sheets carry their own colours per stage; only the old art gets tinted
+            Color tint = Sheet != TextureManager.Player ? Color.White : Color.Lerp(Color.White, EvolutionTint(), 0.18f);
 
             // blink while invincible
             if (_invincibleTimer > 0 &&
@@ -1754,11 +1755,11 @@ namespace TheLostRobotStory.Entities
                 foreach (var ghost in _ghosts)
                 {
                     float fade = ghost.Life / GhostLife;
-                    spriteBatch.Draw(TextureManager.Player, ghost.Destination, ghost.Source, Theme.AccentLight * (fade * 0.45f), 0f, Vector2.Zero, ghost.Flip, 0f);
+                    spriteBatch.Draw(Sheet, ghost.Destination, ghost.Source, new Color(GlowColor) * (fade * 0.45f), 0f, Vector2.Zero, ghost.Flip, 0f);
                 }
 
                 spriteBatch.Draw(
-                    TextureManager.Player,
+                    Sheet,
                     SpriteDestination(frame),
                     frame,
                     tint,
@@ -1825,6 +1826,47 @@ namespace TheLostRobotStory.Entities
                     Color.White * 0.25f);
             }
         }
+
+        // =====================================================
+        // LOOK: one rendered sheet per evolution stage and condition
+        // =====================================================
+
+        // glow colour of each stage (eyes, vents, slash), matches Tools/Generators/r01_blender.py
+        private static readonly Vector3[] StageGlow =
+        {
+            new Vector3(0.1f, 0.85f, 1f), new Vector3(0.15f, 0.55f, 1f), new Vector3(0.1f, 1f, 0.75f),
+            new Vector3(0.5f, 0.18f, 1f), new Vector3(1f, 0.1f, 0.28f)
+        };
+
+        public static Vector3 GlowOf(int stage) => StageGlow[Math.Clamp(stage, 0, StageGlow.Length - 1)];
+
+        public Vector3 GlowColor => GlowOf(EvolutionStage);
+
+        // 0 = full health, shiny; 1 = dented and scorched; 2 = falling apart
+        public int Condition =>
+            Health >= MaxHealth ? 0 :
+            Health * 3 > MaxHealth ? 1 :
+            2;
+
+        // falls back to the original sheet if a variant is missing
+        public Texture2D Sheet
+        {
+            get
+            {
+                int key = Math.Clamp(EvolutionStage, 0, 4) * 3 + Condition;
+
+                if (key != _sheetKey)
+                {
+                    _sheetKey = key;
+                    _sheet = TextureManager.Get($"Player/r01_s{key / 3}_c{key % 3}");
+                }
+
+                return _sheet ?? TextureManager.Player;
+            }
+        }
+
+        private int _sheetKey = -1;
+        private Texture2D _sheet;
 
         private Color EvolutionTint()
         {
@@ -2020,7 +2062,7 @@ namespace TheLostRobotStory.Entities
                 return SpriteShape.FromRect(Bounds);
 
             Rectangle frame = _animation.CurrentFrame;
-            return SpriteShape.FromTexture(TextureManager.Player, frame, SpriteDestination(frame), FacingDirection == -1);
+            return SpriteShape.FromTexture(Sheet, frame, SpriteDestination(frame), FacingDirection == -1);
         }
 
         // =====================================================

@@ -18,6 +18,9 @@ namespace TheLostRobotStory.Core
         public int Fragments { get; set; }
         public bool Boss { get; set; }
         public bool MeetM4 { get; set; }
+
+        // quest item types that all have to be picked up in this area before the exit opens
+        public List<string> Items { get; set; } = new();
     }
 
     // One entry of Content/Levels/levels.json

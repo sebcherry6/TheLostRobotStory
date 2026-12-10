@@ -895,6 +895,13 @@ namespace TheLostRobotStory.Scenes
             if (r.Boss)
                 list.Add(($"Defeat {BossDisplayName}", Level.BossDefeated));
 
+            foreach (string type in r.Items)
+            {
+                int total = Level._items.Count(i => i.Type == type), found = Level._items.Count(i => i.Type == type && i.Collected);
+                if (total > 0)
+                    list.Add(($"Recover {ItemName(type)} {found}/{total}", found == total));
+            }
+
             if (HasFlag("m4_captured") && !HasFlag("m4_rescued") && Level.CagePosition.HasValue)
                 list.Add(("Optional: rescue M-4", false));
 
@@ -973,15 +980,32 @@ namespace TheLostRobotStory.Scenes
         private void PlayEnding()
         {
             GameSettings settings = Scenes.Game.Settings;
-            var pages = new List<string>(StoryData.Instance.GetEnding("nation"));
+            var pages = new List<string>();
+            var pictures = new List<string>();
+
+            // pages and the picture each one is shown over
+            void Add(IEnumerable<string> text, params string[] backgrounds)
+            {
+                int i = 0;
+                foreach (string page in text)
+                {
+                    pages.Add(page);
+                    string bg = backgrounds.Length == 0 ? null : backgrounds[Math.Min(i, backgrounds.Length - 1)];
+                    pictures.Add(bg == null ? null : "Ending/ending_" + bg);
+                    i++;
+                }
+            }
+
+            // the signal goes quiet on the line, the machines decide, the hull gets its new name, the crowd
+            Add(StoryData.Instance.GetEnding("nation"), "line", "line", "crowd", "hull", "crowd");
 
             // one page per thread R-01 followed through
-            void Epilogue(string id, bool earned)
+            void Epilogue(string id, bool earned, string picture)
             {
                 if (!earned)
                     return;
 
-                pages.AddRange(StoryData.Instance.GetEnding(id));
+                Add(StoryData.Instance.GetEnding(id), picture);
 
                 if (!settings.EndingsSeen.Contains(id))
                     settings.EndingsSeen.Add(id);
@@ -989,22 +1013,23 @@ namespace TheLostRobotStory.Scenes
 
             bool allData = LevelDatabase.TotalFragments > 0 && CollectedFragments >= LevelDatabase.TotalFragments;
 
-            Epilogue("epilogue_m4", HasFlag("m4_rescued"));
-            Epilogue("epilogue_m4_lost", !HasFlag("m4_rescued"));
-            Epilogue("epilogue_lumen", HasFlag("lumen_home"));
-            Epilogue("epilogue_kx1", QuestBook.Check("quest:kx1_memories:done", _save));
-            Epilogue("epilogue_choir", QuestBook.Check("quest:the_choir:done", _save));
-            Epilogue("epilogue_sprocket", _save.Upgrades.Count > 0);
-            Epilogue("epilogue_archive", allData);
+            Epilogue("epilogue_m4", HasFlag("m4_rescued"), "m4");
+            Epilogue("epilogue_m4_lost", !HasFlag("m4_rescued"), "statue");
+            Epilogue("epilogue_lumen", HasFlag("lumen_home"), "lumen");
+            Epilogue("epilogue_kx1", QuestBook.Check("quest:kx1_memories:done", _save), "school");
+            Epilogue("epilogue_choir", QuestBook.Check("quest:the_choir:done", _save), "sunrise");
+            Epilogue("epilogue_sprocket", _save.Upgrades.Count > 0, "workshop");
+            Epilogue("epilogue_archive", allData, "archive");
 
             SaveSystem.SaveSettings(settings);
 
-            pages.AddRange(StoryData.Instance.GetEnding("final"));
-            pages.Add($"MACHINES R-01 WOKE ALONG THE WAY: {_save.MachinesFreed}\nMACHINES FREE NOW: ALL OF THEM.");
-            pages.AddRange(StoryData.Instance.Credits);
+            Add(StoryData.Instance.GetEnding("final"), "final");
+            Add(new[] { $"MACHINES R-01 WOKE ALONG THE WAY: {_save.MachinesFreed}\nMACHINES FREE NOW: ALL OF THEM." }, "final");
+            Add(StoryData.Instance.Credits, "final");
 
             Scenes.ClearAndPush(new StoryScene(
                 pages,
+                pictures,
                 manager => manager.ClearAndPush(new MainMenuScene())));
         }
 
@@ -1434,8 +1459,12 @@ namespace TheLostRobotStory.Scenes
 
                 _gameManager.Draw(spriteBatch);
                 DrawDebris(spriteBatch);
-                _particles.Draw(spriteBatch, TextureManager.Pixel);
 
+                spriteBatch.End();
+
+                // particles are soft glows: smooth sampling so the big ones don't go blocky
+                spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: cameraMatrix);
+                _particles.Draw(spriteBatch, TextureManager.Pixel);
                 spriteBatch.End();
 
                 // ---------------- LIGHT (additive glow) ----------------

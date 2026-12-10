@@ -21,7 +21,7 @@ g.put(50, 8, 'U'); g.put(95, 8, 'U')
 g.stand(45, FL, 'E'); g.stand(66, FL, 'F'); g.stand(76, 32, 'S'); g.stand(105, FL, 'K')
 g.stand(40, FL, 'f'); g.stand(112, FL, 'f')
 g.stand(74, FL, '^'); g.stand(75, FL, '^')
-g.put(116, 30, 'M')
+g.put(113, 30, 'M')                          # travels 5 tiles: has to stop short of the wall at 121
 g.put(64, 23, 'O'); g.put(108, 17, 'O')
 g.checkpoint(118, FL)                        # checkpoint 1
 

@@ -53,6 +53,9 @@ namespace TheLostRobotStory.Scenes
             // ---- things that glow or fly about stay unlit, drawn on top
             spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: cameraMatrix);
             DrawDebris(spriteBatch);
+            spriteBatch.End();
+
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: cameraMatrix);
             _particles.Draw(spriteBatch, TextureManager.Pixel);
             spriteBatch.End();
 
@@ -67,16 +70,20 @@ namespace TheLostRobotStory.Scenes
         // lights that only exist in 2.5D
         private void AddWorldLights()
         {
-            // R-01 carries a soft work light so it never gets lost in the dark
-            Vector3 visor = Theme.Info.ToVector3();
-            _renderer.AddLight(Player.Center + new Vector2(Player.FacingDirection * 20, -10), 230f,
-                new Color(Vector3.Lerp(visor, Vector3.One, 0.6f)), 0.55f, 70f);
+            // R-01 carries a work light that gets stronger (and takes its colour) as it evolves,
+            // plus a tight glow from the visor
+            int stage = Player.EvolutionStage;
+            Vector3 visor = Player.GlowColor;
+            _renderer.AddLight(Player.Center + new Vector2(Player.FacingDirection * 24, -12), 320f + stage * 30f,
+                new Color(Vector3.Lerp(visor, Vector3.One, 0.55f)), 1.05f + stage * 0.12f, 80f);
+            _renderer.AddLight(Player.Center + new Vector2(Player.FacingDirection * 10, -14), 110f,
+                new Color(visor), 0.9f + stage * 0.1f, 24f);
 
             // ceiling lamps throw a wide cone of light down the room
             foreach (Vector2 lamp in Level.Lamps)
             {
                 Color warm = Info.Atmosphere == "lab" || Info.Atmosphere == "bay" ? new Color(170, 210, 255) : new Color(255, 196, 130);
-                _renderer.AddLight(lamp + new Vector2(0, 30), 320f, warm, 1.6f, 40f);
+                _renderer.AddLight(lamp + new Vector2(0, 30), 360f, warm, 2.0f, 40f);
             }
         }
     }

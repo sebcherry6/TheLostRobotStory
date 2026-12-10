@@ -186,10 +186,16 @@ namespace TheLostRobotStory.World
             if (r.Fragments > 0 && FragmentsCollected < r.Fragments) return false;
             if (r.Boss && !BossDefeated) return false;
 
+            foreach (string type in r.Items)
+                if (!ItemsFound(type)) return false;
+
             return true;
         }
 
         public bool IsCleared() => RequirementsMet();
+
+        // every quest item of a type in this area has been picked up (true if there are none)
+        public bool ItemsFound(string type) => _items.TrueForAll(i => i.Type != type || i.Collected);
 
         // Solid tiles overlapping an area. Collisions only need the handful of
         // tiles around an entity instead of looping over every tile in the level.

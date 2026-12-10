@@ -239,8 +239,10 @@ namespace TheLostRobotStory.Render
             _device.BlendState = BlendState.Opaque;
             _deferred.CurrentTechnique = _deferred.Techniques["Composite"];
             Set(_deferred, "LightBuffer", _light);
-            Set(_deferred, "Ambient", _palette.Ambient * 1.6f);
-            Set(_deferred, "FillColor", _palette.Ambient * 1.2f + new Vector3(0.02f));
+            // a floor under the ambient so even the darkest areas stay readable
+            Vector3 ambient = Vector3.Max(_palette.Ambient * 2.4f, new Vector3(0.12f, 0.12f, 0.14f));
+            Set(_deferred, "Ambient", ambient);
+            Set(_deferred, "FillColor", ambient * 0.8f + new Vector3(0.035f));
             Set(_deferred, "FillDirection", Vector3.Normalize(new Vector3(0.35f, 0.8f, -0.5f)));
             Set(_deferred, "FogColor", _palette.Fog);
             Set(_deferred, "FogDensity", _palette.FogDensity);

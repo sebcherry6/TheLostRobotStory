@@ -238,6 +238,9 @@ namespace TheLostRobotStory.Story
         public IEnumerable<QuestDef> Finished =>
             QuestBook.Quests.Where(q => _save.Quests.TryGetValue(q.Id, out QuestState s) && s.Status == QuestStatus.Done);
 
+        public bool IsDone(string id) =>
+            _save.Quests.TryGetValue(id, out QuestState s) && s.Status == QuestStatus.Done;
+
         public QuestStep CurrentStep(QuestDef quest)
         {
             if (!_save.Quests.TryGetValue(quest.Id, out QuestState state) || state.Status != QuestStatus.Active)

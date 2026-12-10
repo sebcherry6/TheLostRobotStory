@@ -10,6 +10,7 @@ g.stand(9, 32, 'T')                          # log 0
 # ---- A: molten river
 g.carve(25, 10, 80, 31)
 g.carve(27, 30, 76, 31, 'A')
+g.fill(26, 30, 26, 31)                       # near bank: the pool needs a wall on both sides
 g.put(29, 26, 'M')
 g.fill(37, 24, 40, 24)
 g.put(44, 22, 'Q')

@@ -11,3 +11,7 @@ You can keep editing the .txt files by hand - these scripts are only a convenien
 
 Copy the regenerated .txt into Content/Levels afterwards.
 Previews of the current levels are in Art/LevelMaps.
+
+- `validate.py` - checks every map in Content/Levels: objects reaching into walls or each other,
+  things that should stand on a floor, turrets/crushers without a ceiling, pools that aren't boxed
+  in by tiles, moving platforms that run into walls. Run it after any map edit: `python validate.py`.
