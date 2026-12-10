@@ -726,10 +726,12 @@ namespace TheLostRobotStory.Entities
 
         private Rectangle CurrentSource(Texture2D texture)
         {
+            // fw/fh: one frame in old-art pixels; the sheet itself may be 3x (Sprites.ScaleOf)
+            int s = Sprites.ScaleOf(texture);
             int fw = (int)size.X;
             int fh = (int)size.Y;
-            int rows = Math.Max(1, texture.Height / fh);
-            int count = Math.Max(1, texture.Width / fw);
+            int rows = Math.Max(1, texture.Height / (fh * s));
+            int count = Math.Max(1, texture.Width / (fw * s));
 
             if (Type == EnemyType.Drone || Type == EnemyType.Relay)
                 count = Math.Min(count, 4);  // extra "destroyed" frames at the end
@@ -785,13 +787,13 @@ namespace TheLostRobotStory.Entities
             }
 
             row = Math.Min(row, rows - 1);
-            return new Rectangle(frame * fw, row * fh, fw, fh);
+            return new Rectangle(frame * fw * s, row * fh * s, fw * s, fh * s);
         }
 
         // code-driven pose offset when the sheet has no attack row (whole pixels only)
         private Point PoseOffset(Texture2D texture)
         {
-            int rows = Math.Max(1, texture.Height / (int)size.Y);
+            int rows = Math.Max(1, texture.Height / ((int)size.Y * Sprites.ScaleOf(texture)));
 
             // wind-up: shudder in place
             bool windingUp =
@@ -863,14 +865,14 @@ namespace TheLostRobotStory.Entities
                 // interceptors lean into their leap (sheet without a jump row)
                 float rotation = 0f;
 
-                if (Type == EnemyType.Fast && !_grounded && texture.Height / (int)size.Y < 2)
+                if (Type == EnemyType.Fast && !_grounded && texture.Height / ((int)size.Y * Sprites.ScaleOf(texture)) < 2)
                     rotation = MathHelper.Clamp(velocity.Y / 1500f, -0.35f, 0.35f) * _direction;
 
                 Vector2 centre = new Vector2(
                     (int)Math.Round(position.X + size.X / 2f) + offset.X,
                     (int)Math.Round(position.Y + size.Y / 2f) + offset.Y);
 
-                spriteBatch.Draw(texture, centre, source, tint, rotation, new Vector2(source.Width / 2f, source.Height / 2f), 1f, flip, 0f);
+                spriteBatch.Draw(texture, centre, source, tint, rotation, new Vector2(source.Width / 2f, source.Height / 2f), 1f / Sprites.ScaleOf(texture), flip, 0f);
 
                 DrawMuzzleFlash(spriteBatch);
             }
@@ -918,14 +920,16 @@ namespace TheLostRobotStory.Entities
 
             float angle = (float)Math.Atan2(_aim.Y, _aim.X);
 
+            int s = Sprites.ScaleOf(texture);
+
             spriteBatch.Draw(
                 texture,
                 new Vector2(b.X + 14, b.Y + 14),
                 Sprites.FrameRect(texture, TurretHeadFrame, 28),
                 tint,
                 angle,
-                new Vector2(14, 14),
-                1f,
+                new Vector2(14 * s, 14 * s),
+                1f / s,
                 SpriteEffects.None,
                 0f);
         }

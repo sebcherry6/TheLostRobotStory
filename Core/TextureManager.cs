@@ -127,8 +127,7 @@ namespace TheLostRobotStory.Core
             // Every texture is optional: drop the PNG into Content/Textures,
             // add it in the MGCB editor and it is picked up automatically.
             // Missing files simply return null (placeholder rectangles are drawn).
-            // the 3x rendered sheet wins over the old pixel-art one
-            Player = TryLoad(content, "Textures/player_hd") ?? TryLoad(content, "Textures/player");
+            Player = TryLoad(content, "Textures/player");
             Enemy = TryLoad(content, "Textures/enemy");
             Boss = TryLoad(content, "Textures/boss");
             Projectile = TryLoad(content, "Textures/projectile");
@@ -167,9 +166,31 @@ namespace TheLostRobotStory.Core
             return texture;
         }
 
+        // the rendered high-res sheets are 3x the size of the old pixel art
+        public const int HdScale = 3;
+
+        // A rendered "<name>_hd" sheet wins over the old pixel-art one. It's tagged with
+        // its scale so Sprites (and the code that works out frames) can keep thinking in
+        // the old pixel sizes.
         private static Texture2D TryLoad(
             ContentManager content,
             string assetName)
+        {
+            if (!assetName.EndsWith("_hd"))
+            {
+                Texture2D hd = Load(content, assetName + "_hd");
+
+                if (hd != null)
+                {
+                    hd.Tag = HdScale;
+                    return hd;
+                }
+            }
+
+            return Load(content, assetName);
+        }
+
+        private static Texture2D Load(ContentManager content, string assetName)
         {
             try
             {
@@ -179,7 +200,6 @@ namespace TheLostRobotStory.Core
             {
                 return null;
             }
-
         }
 
     }

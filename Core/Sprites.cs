@@ -29,20 +29,26 @@ namespace TheLostRobotStory.Core
             Time += dt;
         }
 
+        // 1 for pixel art, 3 for the rendered _hd sheets (see TextureManager).
+        // Frame sizes passed to the helpers below are always in old-art pixels.
+        public static int ScaleOf(Texture2D texture) =>
+            texture?.Tag is int scale && scale > 1 ? scale : 1;
+
         public static int FrameCount(Texture2D texture, int frameWidth)
         {
             if (texture == null)
                 return 0;
 
-            int width = frameWidth <= 0 ? texture.Width : Math.Min(frameWidth, texture.Width);
+            int width = frameWidth <= 0 ? texture.Width : Math.Min(frameWidth * ScaleOf(texture), texture.Width);
             return Math.Max(1, texture.Width / width);
         }
 
-        // Source rectangle of one frame
+        // Source rectangle of one frame (in the texture's own pixels)
         public static Rectangle FrameRect(Texture2D texture, int frame, int frameWidth = 0, int frameHeight = 0, int row = 0)
         {
-            int width = frameWidth <= 0 ? texture.Width : Math.Min(frameWidth, texture.Width);
-            int height = frameHeight <= 0 ? texture.Height : Math.Min(frameHeight, texture.Height);
+            int s = ScaleOf(texture);
+            int width = frameWidth <= 0 ? texture.Width : Math.Min(frameWidth * s, texture.Width);
+            int height = frameHeight <= 0 ? texture.Height : Math.Min(frameHeight * s, texture.Height);
             int count = Math.Max(1, texture.Width / width);
 
             frame = Math.Clamp(frame, 0, count - 1);

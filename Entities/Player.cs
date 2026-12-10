@@ -1900,8 +1900,7 @@ namespace TheLostRobotStory.Entities
 
         // 1 for the old 32px sheet, 3 for the 96px rendered one (6 frames across either way).
         // Everything about R-01's size and position works in 32px units and divides by this.
-        private static int SheetScale =>
-            TextureManager.Player == null ? 1 : Math.Max(1, TextureManager.Player.Width / 192);
+        private static int SheetScale => Sprites.ScaleOf(TextureManager.Player);
 
         private void AddRow(
             string name,
