@@ -97,8 +97,7 @@ namespace TheLostRobotStory.Scenes
 
                 if (selected)
                 {
-                    Ui.Rect(spriteBatch, new Rectangle(listX - 10, y - 4, split - listX - 10, 26), Theme.SurfaceRaised);
-                    Ui.Rect(spriteBatch, new Rectangle(listX - 10, y - 4, 3, 26), Theme.Accent);
+                    Theme.Highlight(spriteBatch, new Rectangle(listX - 10, y - 4, split - listX - 10, 26), Theme.Accent);
                 }
 
                 string mark = done ? "[x]" : q.Id == _tracked ? "[>]" : "[ ]";

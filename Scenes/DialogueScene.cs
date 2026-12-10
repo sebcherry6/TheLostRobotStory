@@ -253,7 +253,7 @@ namespace TheLostRobotStory.Scenes
                     if (selected)
                     {
                         Vector2 size = font.MeasureString(Ui.Safe(Current.Choices[i].Text));
-                        Ui.Rect(spriteBatch, new Rectangle((int)at.X - 22, (int)at.Y - 3, (int)size.X + 44, (int)size.Y + 6), Theme.SurfaceRaised);
+                        Theme.Highlight(spriteBatch, new Rectangle((int)at.X - 22, (int)at.Y - 3, (int)size.X + 44, (int)size.Y + 6), color);
                         Ui.Text(spriteBatch, font, ">", new Vector2(at.X - 16, at.Y), Theme.AccentLight);
                     }
 

@@ -607,7 +607,7 @@ namespace TheLostRobotStory.Scenes
         private void DrawScrapCounter(SpriteBatch spriteBatch)
         {
             // small card under the status panel
-            Rectangle card = new Rectangle(14, 104, 150, 30);
+            Rectangle card = new Rectangle(14, 124, 150, 30);
             float pulse = _scrapPulse > 0 ? 1f + _scrapPulse * 2f : 1f;
 
             Theme.Panel(spriteBatch, card, Theme.Warning);

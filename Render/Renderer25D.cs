@@ -42,7 +42,8 @@ namespace TheLostRobotStory.Render
         private readonly GraphicsDevice _device;
         private Effect _gbuffer, _deferred;
 
-        private RenderTarget2D _albedo, _normal, _glow, _light, _scene, _bloomA, _bloomB;
+        private RenderTarget2D _albedo, _normal, _glow, _light, _scene, _sceneWet, _scatter, _bloomA, _bloomB;
+        private Texture2D _haze;
         private RenderTargetBinding[] _previous;
 
         private Level _level;
@@ -166,11 +167,13 @@ namespace TheLostRobotStory.Render
             });
         }
 
-        public void Resolve()
+        public void Resolve(float time = 0f)
         {
             int lightLimit = Quality switch { GraphicsQuality.Low => 16, GraphicsQuality.High => 48, _ => 32 };
             bool shadows = Quality != GraphicsQuality.Low;
             bool bloom = Quality != GraphicsQuality.Low;
+            bool shafts = Quality != GraphicsQuality.Low && _palette.Scatter > 0;
+            bool wet = Quality != GraphicsQuality.Low;
 
             // keep the lights nearest the middle of the screen when there are too many
             if (_lights.Count > lightLimit)
@@ -197,6 +200,7 @@ namespace TheLostRobotStory.Render
             _device.BlendState = AddBlend;
             _deferred.CurrentTechnique = _deferred.Techniques[shadows ? "Light" : "LightNoShadow"];
             Set(_deferred, "ShadowStrength", 0.92f);
+            Set(_deferred, "SpriteShadow", 0.75f);
 
             foreach (LightSource l in _lights)
             {
@@ -207,6 +211,27 @@ namespace TheLostRobotStory.Render
                 Set(_deferred, "LightColor", l.Color);
                 Set(_deferred, "LightRadius", l.Radius);
                 DrawQuad(_deferred, area.Value);
+            }
+
+            // ---- light shafts: the air round each light, half resolution
+            _device.SetRenderTarget(_scatter);
+            _device.Clear(Color.Black);
+
+            if (shafts)
+            {
+                _deferred.CurrentTechnique = _deferred.Techniques[Quality == GraphicsQuality.High ? "ScatterHigh" : "ScatterLow"];
+
+                foreach (LightSource l in _lights)
+                {
+                    Rectangle? area = ScreenArea(l);
+                    if (area == null) continue;
+
+                    Rectangle r = area.Value;
+                    Set(_deferred, "LightPosition", l.Position);
+                    Set(_deferred, "LightColor", l.Color);
+                    Set(_deferred, "LightRadius", l.Radius);
+                    DrawQuad(_deferred, new Rectangle(r.X / 2, r.Y / 2, r.Width / 2 + 2, r.Height / 2 + 2));
+                }
             }
 
             // ---- composite
@@ -221,15 +246,30 @@ namespace TheLostRobotStory.Render
             Set(_deferred, "FogDensity", _palette.FogDensity);
             Set(_deferred, "GlowBoost", 2.2f);
             Set(_deferred, "AoStrength", 0.7f);
+            Set(_deferred, "ScatterBuffer", _scatter);
+            Set(_deferred, "ScatterStrength", shafts ? _palette.Scatter : 0f);
             DrawQuad(_deferred, null);
+
+            // ---- wet floors mirror the room
+            RenderTarget2D scene = _scene;
+
+            if (wet)
+            {
+                _device.SetRenderTarget(_sceneWet);
+                _deferred.CurrentTechnique = _deferred.Techniques["Reflect"];
+                Set(_deferred, "SceneBuffer", _scene);
+                Set(_deferred, "Wetness", 0.25f + _palette.Wet * 0.9f);
+                DrawQuad(_deferred, null);
+                scene = _sceneWet;
+            }
 
             // ---- bloom (quarter size)
             if (bloom)
             {
                 _device.SetRenderTarget(_bloomA);
                 _deferred.CurrentTechnique = _deferred.Techniques["Bright"];
-                Set(_deferred, "SceneBuffer", _scene);
-                Set(_deferred, "TexelSize", new Vector2(1f / _scene.Width, 1f / _scene.Height));
+                Set(_deferred, "SceneBuffer", scene);
+                Set(_deferred, "TexelSize", new Vector2(1f / scene.Width, 1f / scene.Height));
                 Set(_deferred, "Threshold", 0.75f);
                 DrawQuad(_deferred, null);
 
@@ -258,7 +298,10 @@ namespace TheLostRobotStory.Render
             // ---- tonemap into whatever the game was drawing to before
             _device.SetRenderTargets(_previous);
             _deferred.CurrentTechnique = _deferred.Techniques["Final"];
-            Set(_deferred, "SceneBuffer", _scene);
+            Set(_deferred, "SceneBuffer", scene);
+            Set(_deferred, "HazeMap", Haze());
+            Set(_deferred, "HazeStrength", _palette.HeatHaze);
+            Set(_deferred, "Time", time);
             Set(_deferred, "BloomBuffer", _bloomA);
             Set(_deferred, "BloomStrength", bloom ? _palette.Bloom : 0f);
             Set(_deferred, "Exposure", 1.35f * _palette.Exposure);
@@ -444,7 +487,7 @@ namespace TheLostRobotStory.Render
             if (_albedo != null && _albedo.Width == w && _albedo.Height == h)
                 return;
 
-            foreach (RenderTarget2D t in new[] { _albedo, _normal, _glow, _light, _scene, _bloomA, _bloomB })
+            foreach (RenderTarget2D t in new[] { _albedo, _normal, _glow, _light, _scene, _sceneWet, _scatter, _bloomA, _bloomB })
                 t?.Dispose();
 
             _albedo = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, DepthFormat.Depth24);
@@ -452,8 +495,27 @@ namespace TheLostRobotStory.Render
             _glow = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, DepthFormat.None);
             _light = Hdr(w, h);
             _scene = Hdr(w, h);
+            _sceneWet = Hdr(w, h);
+            _scatter = Hdr(w / 2, h / 2);
             _bloomA = Hdr(w / 4, h / 4);
             _bloomB = Hdr(w / 4, h / 4);
+        }
+
+        // two channels of smooth noise for the heat haze, made once
+        private Texture2D Haze()
+        {
+            if (_haze != null)
+                return _haze;
+
+            const int n = 128;
+            Map a = Map.Noise(n, 901, 4, 3), b = Map.Noise(n, 902, 4, 3);
+            Color[] pixels = new Color[n * n];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = new Color(a.V[i], b.V[i], 0f, 1f);
+
+            _haze = new Texture2D(_device, n, n, false, SurfaceFormat.Color);
+            _haze.SetData(pixels);
+            return _haze;
         }
 
         // half-float targets let lights add up past white for bloom; plain colour if the GPU can't

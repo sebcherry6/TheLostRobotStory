@@ -8,7 +8,8 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace TheLostRobotStory.Render
 {
-    public enum Surface { Wall, Side, Floor, Back }
+    // Trim = pipes, rails, beams and tanks of the set dressing, Lamp = anything that glows on its own
+    public enum Surface { Wall, Side, Floor, Back, Trim, Lamp }
 
     // the four generated maps of one surface, CPU side (generated on a worker thread)
     public sealed class MaterialData
@@ -39,6 +40,8 @@ namespace TheLostRobotStory.Render
         // renderer settings
         public Vector3 Ambient, Fog;
         public float FogDensity = 0.0018f, Exposure = 1.0f, Bloom = 0.6f, Saturation = 0.85f;
+        public float Scatter = 0.6f;   // how much the air glows round each light (light shafts)
+        public float HeatHaze = 0f;    // shimmer over hot areas
         public Vector3 Lift = Vector3.Zero, Gain = Vector3.One;
     }
 
@@ -69,7 +72,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(22, 26, 24)), (0.6f, C(58, 64, 58)), (1f, C(86, 92, 82))),
                 Rust = C(70, 58, 34), Grime = C(26, 44, 30), Paint = C(60, 80, 60), Glow = C(80, 230, 200),
                 PaintChance = 0.05f, RustAmount = 0.35f, GlowDensity = 0.3f, Wet = 0.55f,
-                Ambient = new Vector3(0.05f, 0.08f, 0.08f), Fog = new Vector3(0.04f, 0.07f, 0.07f), FogDensity = 0.0026f,
+                Ambient = new Vector3(0.05f, 0.08f, 0.08f), Fog = new Vector3(0.04f, 0.07f, 0.07f), FogDensity = 0.0026f, Scatter = 1.1f,
                 Lift = new Vector3(0.00f, 0.01f, 0.01f), Gain = new Vector3(0.92f, 1.02f, 1.0f)
             },
             "lab" => new Palette
@@ -79,7 +82,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(46, 48, 52)), (0.6f, C(104, 108, 114)), (1f, C(150, 154, 158))),
                 Rust = C(90, 80, 64), Grime = C(40, 44, 50), Paint = C(200, 204, 210), Glow = C(90, 200, 255),
                 PaintChance = 0.35f, RustAmount = 0.08f, GlowDensity = 1f, Wet = 0.1f,
-                Ambient = new Vector3(0.07f, 0.08f, 0.10f), Fog = new Vector3(0.05f, 0.07f, 0.10f), FogDensity = 0.0015f,
+                Ambient = new Vector3(0.07f, 0.08f, 0.10f), Fog = new Vector3(0.05f, 0.07f, 0.10f), FogDensity = 0.0015f, Scatter = 0.45f,
                 Saturation = 0.75f, Gain = new Vector3(0.94f, 1.0f, 1.08f)
             },
             "furnace" => new Palette
@@ -89,7 +92,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(16, 12, 10)), (0.6f, C(46, 38, 32)), (1f, C(72, 60, 50))),
                 Rust = C(110, 50, 22), Grime = C(12, 8, 6), Paint = C(140, 90, 30), Glow = C(255, 110, 30),
                 PaintChance = 0.08f, RustAmount = 0.6f, GlowDensity = 0.2f, Wet = 0f, GlowCracks = true,
-                Ambient = new Vector3(0.09f, 0.05f, 0.03f), Fog = new Vector3(0.12f, 0.05f, 0.02f), FogDensity = 0.0022f,
+                Ambient = new Vector3(0.09f, 0.05f, 0.03f), Fog = new Vector3(0.12f, 0.05f, 0.02f), FogDensity = 0.0022f, Scatter = 0.9f, HeatHaze = 1f,
                 Bloom = 0.9f, Lift = new Vector3(0.015f, 0.005f, 0f), Gain = new Vector3(1.08f, 0.98f, 0.88f)
             },
             "bay" => new Palette
@@ -109,7 +112,7 @@ namespace TheLostRobotStory.Render
                 Concrete = new Ramp((0f, C(8, 8, 10)), (0.6f, C(28, 26, 30)), (1f, C(50, 46, 52))),
                 Rust = C(40, 20, 24), Grime = C(4, 4, 6), Paint = C(30, 26, 34), Glow = C(255, 40, 70),
                 PaintChance = 0.1f, RustAmount = 0.05f, GlowDensity = 1.4f, Wet = 0.6f, Traces = true,
-                Ambient = new Vector3(0.05f, 0.03f, 0.04f), Fog = new Vector3(0.08f, 0.02f, 0.04f), FogDensity = 0.002f,
+                Ambient = new Vector3(0.05f, 0.03f, 0.04f), Fog = new Vector3(0.08f, 0.02f, 0.04f), FogDensity = 0.002f, Scatter = 0.8f, HeatHaze = 0.25f,
                 Bloom = 1.0f, Saturation = 0.9f, Gain = new Vector3(1.06f, 0.94f, 0.98f)
             },
             "haven" => new Palette
@@ -281,6 +284,8 @@ namespace TheLostRobotStory.Render
                 Surface.Wall => Wall(p, n, seed),
                 Surface.Side => Side(p, n, seed),
                 Surface.Floor => Floor(p, n, seed),
+                Surface.Trim => Trim(p, n, seed),
+                Surface.Lamp => Lamp(p, n, seed),
                 _ => Back(p, n, seed)
             };
         }
@@ -465,6 +470,69 @@ namespace TheLostRobotStory.Render
                 float glow = Math.Max(lights.V[i], traces.V[i] * 0.8f);
                 float rough = MathHelper.Clamp(0.5f + fine.V[i] * 0.2f + drips.V[i] * 0.2f - cables.V[i] * 0.2f - p.Wet * 0.2f, 0.1f, 1f);
                 return (c, rough, 0.6f * (1f - cables.V[i]), glow, 1f - seams.V[i] * 0.5f - vents.V[i] * 0.4f);
+            });
+        }
+
+        // machined metal for the set dressing. u runs along a pipe or beam, v round it:
+        // long brushed streaks, painted bands, bolt rings and a bit of rust
+        private static MaterialData Trim(Palette p, int n, int seed)
+        {
+            float k = n / 256f;
+            Map broad = Map.Noise(n, seed + 1, 4, 5);
+            Map fine = Map.Noise(n, seed + 2, 32, 3);
+            Map brushed = Map.Scratches(n, seed + 3, (int)(260 * k * k), 30 * k, 140 * k, 0.02f).Blur(0);
+            Map rust = broad.Copy().Add(fine, 0.35f).SmoothStep(1.2f - p.RustAmount * 0.55f, 1.4f - p.RustAmount * 0.55f);
+            Map grunge = Map.Noise(n, seed + 4, 2, 6, 0.6f).Levels(0.15f, 0.85f);
+
+            // a joint every quarter of the tile along the length, with a ring of bolts
+            Map joints = new Map(n);
+            Map bolts = new Map(n);
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x % (n / 4)) / (float)(n / 4);
+                    float d = Math.Min(u, 1f - u) * (n / 4);
+                    joints[x, y] = MathHelper.Clamp(1.5f - d / k, 0f, 1f);
+                    float by = (y % (n / 8)) - n / 16f;
+                    float bx = d - 6 * k;
+                    bolts[x, y] = MathHelper.Clamp(1.2f - (float)Math.Sqrt(bx * bx + by * by) / (2.2f * k), 0f, 1f);
+                }
+            }
+
+            Map height = joints.Copy().Scale(-0.25f).Add(bolts, 0.35f).Add(brushed, 0.04f).Add(fine, 0.04f).Add(rust, -0.04f);
+
+            return Compose(n, height, 4f, (i, a) =>
+            {
+                int y = i / n;
+                // every other band of the tile (v) is painted in the area colour
+                bool painted = ((y * 4 / n) % 2 == 0) && p.PaintChance > 0.1f;
+                Vector3 c = p.Metal.At(MathHelper.Clamp(0.45f + broad.V[i] * 0.3f + brushed.V[i] * 0.2f, 0f, 1f)) * (0.75f + 0.25f * grunge.V[i]);
+                if (painted)
+                    c = Vector3.Lerp(c, p.Paint.ToVector3() * (0.6f + 0.3f * fine.V[i]), 0.55f);
+                c *= 1f - joints.V[i] * 0.45f;
+                c = Vector3.Lerp(c, p.Rust.ToVector3() * (0.5f + 0.5f * fine.V[i]), rust.V[i] * 0.8f);
+                c += new Vector3(bolts.V[i] * 0.06f);
+
+                float rough = MathHelper.Clamp(0.32f + fine.V[i] * 0.15f + rust.V[i] * 0.5f - brushed.V[i] * 0.12f + (1f - grunge.V[i]) * 0.15f - p.Wet * 0.15f, 0.08f, 1f);
+                float metal = (1f - rust.V[i]) * (painted ? 0.35f : 0.9f);
+                return (c, rough, metal, 0f, 1f - joints.V[i] * 0.5f);
+            });
+        }
+
+        // lamp glass and indicator strips: glows in the area's light colour
+        private static MaterialData Lamp(Palette p, int n, int seed)
+        {
+            Map fine = Map.Noise(n, seed + 1, 16, 3);
+            Map ribs = new Map(n);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    ribs[x, y] = (x / (n / 32)) % 2 == 0 ? 0.15f : 0f;
+
+            return Compose(n, ribs, 2f, (i, a) =>
+            {
+                Vector3 c = Vector3.Lerp(p.Glow.ToVector3(), Vector3.One, 0.35f);
+                return (c, 0.15f, 0f, 0.75f + 0.25f * fine.V[i] - ribs.V[i], 1f);
             });
         }
 
