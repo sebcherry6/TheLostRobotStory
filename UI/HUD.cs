@@ -39,16 +39,18 @@ namespace TheLostRobotStory
 
             // ---------- status card: portrait, energy cells, current upgrade, reboots
             int cellsWidth = player.MaxHealth * 19;
-            int cardWidth = Math.Max(300, 92 + cellsWidth + 16);
+            int cardWidth = Math.Max(330, 92 + cellsWidth + 16);
             Rectangle card = new Rectangle(14, 12, cardWidth, rebootsLeft >= 0 ? 100 : 78);
 
-            Theme.Panel(spriteBatch, card, Theme.Accent);
+            // the card takes R-01's colour for its current evolution stage
+            Color stage = new Color(player.GlowColor);
+            Theme.Panel(spriteBatch, card, stage);
 
             // R-01's face in a little monitor frame (the rendered sheet halves neatly to 48px)
             Rectangle frame = new Rectangle(card.X + 14, card.Y + 12, 56, 56);
             Theme.Chamfered(spriteBatch, frame, 5, frame.Y, frame.Bottom, Theme.Background);
-            Ui.Border(spriteBatch, frame, Theme.Info * 0.35f, 1);
-            Texture2D sheet = TextureManager.Player;
+            Ui.Border(spriteBatch, frame, stage * 0.45f, 1);
+            Texture2D sheet = player.Sheet;
 
             if (sheet != null)
             {
@@ -59,12 +61,22 @@ namespace TheLostRobotStory
 
             // scan line sweeping down the monitor
             int sweep = (int)(time * 30f) % frame.Height;
-            Ui.Rect(spriteBatch, new Rectangle(frame.X + 1, frame.Y + sweep, frame.Width - 2, 1), Theme.Info * 0.25f);
+            Ui.Rect(spriteBatch, new Rectangle(frame.X + 1, frame.Y + sweep, frame.Width - 2, 1), stage * 0.25f);
 
             int textX = frame.Right + 14;
             Ui.Text(spriteBatch, mono, "R-01", new Vector2(textX, card.Y + 10), Theme.Text);
-            Ui.Text(spriteBatch, mono, player.Health == 1 ? "CRITICAL" : "ONLINE", new Vector2(textX + 52, card.Y + 10),
-                player.Health == 1 ? Theme.AccentLight : Theme.Positive * 0.8f);
+            string state = player.Condition switch { 0 => "ONLINE", 1 => "DAMAGED", _ => "CRITICAL" };
+            Color stateColor = player.Condition switch { 0 => Theme.Positive * 0.8f, 1 => Theme.Warning, _ => Theme.AccentLight };
+            Ui.Text(spriteBatch, mono, state, new Vector2(textX + 52, card.Y + 10), stateColor);
+
+            // evolution: five diamonds along the top right, lit up to the current stage
+            for (int i = 0; i < 5; i++)
+            {
+                Vector2 at = new Vector2(card.Right - 20 - (4 - i) * 14, card.Y + 17);
+                bool reached = i <= player.EvolutionStage;
+                Color c = reached ? new Color(Player.GlowOf(i)) : Theme.Line;
+                spriteBatch.Draw(TextureManager.Pixel, at, null, c, MathHelper.PiOver4, new Vector2(0.5f, 0.5f), reached ? 7f : 5f, SpriteEffects.None, 0f);
+            }
 
             // energy cells: lit ones glow, the last one flickers when it's all you have left
             for (int i = 0; i < player.MaxHealth; i++)

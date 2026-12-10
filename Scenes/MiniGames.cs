@@ -856,8 +856,16 @@ namespace TheLostRobotStory.Scenes
             foreach (var (label, level) in destinations)
             {
                 string target = level;
+
+                // a null level is a locked destination: listed, but it goes nowhere
                 Add(label, () =>
                 {
+                    if (target == null)
+                    {
+                        AudioManager.Play("hack_fail");
+                        return;
+                    }
+
                     Scenes.Pop();
                     onPick?.Invoke(target);
                 });

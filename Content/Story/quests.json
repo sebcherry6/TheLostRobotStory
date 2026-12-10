@@ -42,18 +42,6 @@
       "talk": [
         {
           "when": [
-            "quest:spare_parts:none"
-          ],
-          "event": "sprocket_offer"
-        },
-        {
-          "when": [
-            "quest:spare_parts:active"
-          ],
-          "event": "sprocket_parts_waiting"
-        },
-        {
-          "when": [
             "quest:generators:none"
           ],
           "event": "sprocket_gen_offer"
@@ -63,6 +51,18 @@
             "quest:generators:active"
           ],
           "event": "sprocket_gen_waiting"
+        },
+        {
+          "when": [
+            "quest:spare_parts:none"
+          ],
+          "event": "sprocket_offer"
+        },
+        {
+          "when": [
+            "quest:spare_parts:active"
+          ],
+          "event": "sprocket_parts_waiting"
         },
         {
           "when": [],

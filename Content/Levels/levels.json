@@ -148,7 +148,8 @@
       "boss": "guardian",
       "requires": {
         "fragments": 3,
-        "boss": true
+        "boss": true,
+        "items": [ "lumen_bulb" ]
       },
       "background": "#121620",
       "tileColor": "#7A8496",
@@ -192,7 +193,8 @@
       "bossDropStage": 4,
       "bossDropHealth": true,
       "requires": {
-        "switches": true
+        "switches": true,
+        "items": [ "memory_chip", "servo_coil" ]
       },
       "switchLabel": "Shut down recycling machinery",
       "switchesStopMachines": true,
@@ -239,7 +241,8 @@
       "goal": "Break the lockdown. Reach the central control chamber.",
       "coreStage": 4,
       "requires": {
-        "relays": true
+        "relays": true,
+        "items": [ "memory_chip" ]
       },
       "relayLabel": "Destroy power relays",
       "startActions": [

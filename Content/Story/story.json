@@ -1045,11 +1045,11 @@
     "sprocket_gen_offer": [
       {
         "speaker": "SPROCKET",
-        "text": "The generators are drifting again. Two of them, by the storage room."
+        "text": "The generators are drifting again. Two of them, by the storage room. The lift runs off the same circuit, so nobody goes anywhere until they're steady."
       },
       {
         "speaker": "SPROCKET",
-        "text": "Recalibrate them and the storage door gets power. There's still stuff in there from before Haven.",
+        "text": "Recalibrate them and the lift gets power, and so does the storage door. There's still stuff in there from before Haven.",
         "choices": [
           {
             "text": "Sure. I'll do it.",
@@ -1071,7 +1071,7 @@
     "sprocket_gen_done": [
       {
         "speaker": "SPROCKET",
-        "text": "Lights steady, door open. Whatever's in there, it's yours."
+        "text": "Lights steady, lift's humming, door open. Whatever's in there, it's yours."
       }
     ],
     "sprocket_idle": [
@@ -1249,6 +1249,10 @@
         "speaker": "KX-1",
         "text": "I was not a failure. I just said no first.",
         "action": "freed:3"
+      },
+      {
+        "speaker": "KX-1",
+        "text": "And I remember the way. The service shaft behind the departure bay goes all the way down to THE CORE. The lift will take you now."
       }
     ],
     "kx1_idle": [

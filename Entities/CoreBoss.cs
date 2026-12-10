@@ -139,8 +139,17 @@ namespace TheLostRobotStory.Entities
         private void Hover(Player player, float dt, float speedScale)
         {
             float hoverY = Arena != Rectangle.Empty ? Arena.Top + 70 : player.position.Y - 180;
+            float targetX = player.Center.X - size.X / 2f;
 
-            Vector2 target = new Vector2(player.Center.X - size.X / 2f, hoverY);
+            // R-01 swinging on the anchor field: THE CORE comes down beside it to shake it off,
+            // which is exactly the opening for a few close hits
+            if (player.TetherAnchor.HasValue)
+            {
+                hoverY = player.Center.Y - size.Y / 2f;
+                targetX = player.Center.X + (Center.X < player.Center.X ? -92f : 92f) - size.X / 2f;
+            }
+
+            Vector2 target = new Vector2(targetX, hoverY);
             Vector2 desired = target - position;
 
             if (desired.LengthSquared() > 1)

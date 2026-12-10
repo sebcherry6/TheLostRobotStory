@@ -346,13 +346,33 @@ namespace TheLostRobotStory.Scenes
         private IEnumerable<(string Label, string Level)> TransitDestinations()
         {
             string next = NextStoryArea();
-            yield return ("Continue: " + LevelDatabase.Get(next).Title, next);
+            string locked = LiftLock(next);
+
+            if (locked == null)
+                yield return ("Continue: " + LevelDatabase.Get(next).Title, next);
+            else
+                yield return ("Continue: LOCKED - " + locked, null);
 
             foreach (LevelInfo info in LevelDatabase.All)
             {
                 if (!info.IsHub && info.Id != "level6" && HasFlag("done:" + info.Id))
                     yield return ("Revisit: " + info.Title, info.File);
             }
+        }
+
+        // Story gates on the lift: the way on opens when Haven can actually help.
+        // Returns why the lift won't go yet, or null when it will.
+        private string LiftLock(string nextFile)
+        {
+            string id = LevelDatabase.Get(nextFile).Id;
+
+            if (id == "level3" && !_quests.IsDone("generators"))
+                return "no power. Help SPROCKET steady the generators";
+
+            if (id == "level6" && !_quests.IsDone("kx1_memories"))
+                return "route unknown. KX-1 remembers the way";
+
+            return null;
         }
 
         // =====================================================
@@ -428,6 +448,9 @@ namespace TheLostRobotStory.Scenes
                 case "take":
                     {
                         // remove quest items of a type: take:<type>
+                        // remember the pickups as collected, or they'd be back on a revisit
+                        foreach (string k in _save.Items.FindAll(k => _save.ItemTypes.TryGetValue(k, out string t) && t == arg))
+                            _save.CollectedItems.Add(k);
                         _save.Items.RemoveAll(k => _save.ItemTypes.TryGetValue(k, out string t) && t == arg);
                     }
                     return true;

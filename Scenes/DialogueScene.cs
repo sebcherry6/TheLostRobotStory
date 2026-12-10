@@ -346,7 +346,12 @@ namespace TheLostRobotStory.Scenes
         private const float CharsPerSecond = 35f;
 
         private readonly List<string> _pages;
+        private readonly List<string> _backgrounds;
         private readonly Action<SceneManager> _onFinished;
+
+        // background picture fading from the previous page's
+        private Texture2D _background, _previousBackground;
+        private float _pageTime;
 
         private int _page;
         private float _visibleChars;
@@ -355,12 +360,19 @@ namespace TheLostRobotStory.Scenes
         private bool _finished;
 
         public StoryScene(IEnumerable<string> pages, Action<SceneManager> onFinished)
+            : this(pages, null, onFinished)
+        {
+        }
+
+        // backgrounds: one texture name per page (null or missing = keep the previous picture)
+        public StoryScene(IEnumerable<string> pages, IEnumerable<string> backgrounds, Action<SceneManager> onFinished)
         {
             _pages = pages?.ToList() ?? new List<string>();
 
             if (_pages.Count == 0)
                 _pages.Add("");
 
+            _backgrounds = backgrounds?.ToList() ?? new List<string>();
             _onFinished = onFinished;
         }
 
@@ -372,6 +384,17 @@ namespace TheLostRobotStory.Scenes
         private void PreparePage()
         {
             _visibleChars = 0;
+
+            string name = _page < _backgrounds.Count ? _backgrounds[_page] : null;
+            Texture2D next = string.IsNullOrEmpty(name) ? _background : TextureManager.Get(name);
+
+            if (next != _background)
+            {
+                _previousBackground = _background;
+                _background = next;
+                _pageTime = 0f;
+            }
+
             _wrapped = Ui.Wrap(Scenes.Font, _pages[_page], Scenes.ScreenWidth * 0.7f, 1.25f);
         }
 
@@ -379,6 +402,7 @@ namespace TheLostRobotStory.Scenes
         {
             float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
             _time += dt;
+            _pageTime += dt;
 
             int before = (int)_visibleChars;
             _visibleChars = Math.Min(_visibleChars + CharsPerSecond * dt, _wrapped.Length);
@@ -423,9 +447,13 @@ namespace TheLostRobotStory.Scenes
         {
             SpriteFont font = Scenes.Font;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background);
+            DrawBackground(spriteBatch);
+
+            spriteBatch.End();
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
 
             string visible = _wrapped.Substring(0, (int)_visibleChars);
 
@@ -459,6 +487,48 @@ namespace TheLostRobotStory.Scenes
                 Theme.TextMuted);
 
             spriteBatch.End();
+        }
+
+        // the picture behind the text: slow push-in, cross-fade between pages, and darkened
+        // on the left where the text sits
+        private void DrawBackground(SpriteBatch spriteBatch)
+        {
+            int w = Scenes.ScreenWidth, h = Scenes.ScreenHeight;
+            float fadeIn = MathHelper.Clamp(_pageTime / 1.2f, 0f, 1f);
+
+            if (_previousBackground != null && fadeIn < 1f)
+                DrawPicture(spriteBatch, _previousBackground, 12f + _pageTime, 1f - fadeIn);
+
+            if (_background != null)
+                DrawPicture(spriteBatch, _background, _pageTime, fadeIn);
+
+            if (_background == null && _previousBackground == null)
+                return;
+
+            // text side darker, a little darker along the bottom for the page dots
+            const int bands = 16;
+            for (int i = 0; i < bands; i++)
+            {
+                float t = i / (float)(bands - 1);
+                float shade = MathHelper.Lerp(0.82f, 0.25f, MathHelper.Clamp(t * 1.3f, 0f, 1f));
+                Ui.Rect(spriteBatch, new Rectangle(w * i / bands, 0, w / bands + 1, h), Theme.Background * shade);
+            }
+
+            Ui.Rect(spriteBatch, new Rectangle(0, h - 60, w, 60), Theme.Background * 0.5f);
+            spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White);
+        }
+
+        private void DrawPicture(SpriteBatch spriteBatch, Texture2D picture, float time, float alpha)
+        {
+            int w = Scenes.ScreenWidth, h = Scenes.ScreenHeight;
+
+            // cover the screen, then push in very slowly towards the right of the picture
+            float cover = Math.Max(w / (float)picture.Width, h / (float)picture.Height);
+            float zoom = cover * (1.02f + Math.Min(time, 20f) * 0.004f);
+            Vector2 size = new Vector2(picture.Width, picture.Height) * zoom;
+            Vector2 at = new Vector2((w - size.X) * 0.65f, (h - size.Y) * 0.5f);
+
+            spriteBatch.Draw(picture, new Rectangle((int)at.X, (int)at.Y, (int)size.X, (int)size.Y), Color.White * alpha);
         }
     }
 }
