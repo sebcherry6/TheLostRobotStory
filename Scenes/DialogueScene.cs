@@ -48,13 +48,17 @@ namespace TheLostRobotStory.Scenes
 
         private bool HasChoices => _index < _lines.Count && Current.Choices != null && Current.Choices.Count > 0;
 
-        // the box grows to fit the answers on a line with choices
+        // number of lines in the current (wrapped) text, so the box can grow for long translations
+        private int _textLines = 1;
+
+        // the box grows to fit the text and the answers on a line with choices
         private Rectangle Box
         {
             get
             {
                 int extra = HasChoices ? Current.Choices.Count * 26 + 8 : 0;
-                return new Rectangle(40, Scenes.ScreenHeight - 170 - extra, Scenes.ScreenWidth - 80, 140 + extra);
+                int height = Math.Max(140, 40 + _textLines * Scenes.Font.LineSpacing + 36) + extra;
+                return new Rectangle(40, Scenes.ScreenHeight - 30 - height, Scenes.ScreenWidth - 80, height);
             }
         }
 
@@ -76,6 +80,9 @@ namespace TheLostRobotStory.Scenes
                     _visibleChars = 0;
                     _choice = 0;
                     _wrapped = Ui.Wrap(Scenes.Font, Current.Text, Box.Width - 40);
+                    _textLines = 1;
+                    foreach (char c in _wrapped)
+                        if (c == '\n') _textLines++;
 
                     if (Current.Speaker == "THE CORE")
                         AudioManager.Play("nexus_blip", 0.6f);
@@ -234,7 +241,7 @@ namespace TheLostRobotStory.Scenes
             if (!string.IsNullOrEmpty(Current.Speaker))
             {
                 Ui.Text(spriteBatch, Theme.Mono, Current.Speaker, new Vector2(box.X + 20, box.Y + 12), color);
-                Vector2 tag = Theme.Mono.MeasureString(Ui.Safe(Current.Speaker));
+                Vector2 tag = Theme.Mono.MeasureString(Ui.Safe(Loc.T(Current.Speaker)));
                 Ui.Rect(spriteBatch, new Rectangle(box.X + 20, box.Y + 14 + (int)tag.Y, (int)tag.X, 1), color * 0.5f);
             }
 
@@ -252,7 +259,7 @@ namespace TheLostRobotStory.Scenes
 
                     if (selected)
                     {
-                        Vector2 size = font.MeasureString(Ui.Safe(Current.Choices[i].Text));
+                        Vector2 size = font.MeasureString(Ui.Safe(Loc.T(Current.Choices[i].Text)));
                         Theme.Highlight(spriteBatch, new Rectangle((int)at.X - 22, (int)at.Y - 3, (int)size.X + 44, (int)size.Y + 6), color);
                         Ui.Text(spriteBatch, font, ">", new Vector2(at.X - 16, at.Y), Theme.AccentLight);
                     }
@@ -262,7 +269,8 @@ namespace TheLostRobotStory.Scenes
             }
             else if (_visibleChars >= _wrapped.Length && (int)(_time * 2) % 2 == 0)
             {
-                Ui.Text(spriteBatch, Theme.Mono, "[E] NEXT >", new Vector2(box.Right - 110, box.Bottom - 26), Theme.AccentLight);
+                float next = Ui.Measure(Theme.Mono, "[E] NEXT >").X;
+                Ui.Text(spriteBatch, Theme.Mono, "[E] NEXT >", new Vector2(box.Right - 20 - next, box.Bottom - 28), Theme.AccentLight);
             }
 
             spriteBatch.End();
@@ -281,17 +289,20 @@ namespace TheLostRobotStory.Scenes
         private readonly string _title;
         private readonly string _area;
         private readonly string _goal;
+        private readonly Texture2D _picture;
         private float _time;
         private bool _closing;
 
         public override bool IsOverlay => true;
 
-        public ChapterCardScene(string chapter, string title, string area, string goal)
+        // picture: texture name for the background (Chapter/chapter_ch_<level>), null for none
+        public ChapterCardScene(string chapter, string title, string area, string goal, string picture = null)
         {
             _chapter = chapter ?? "";
             _title = title ?? "";
             _area = area ?? "";
             _goal = goal ?? "";
+            _picture = string.IsNullOrEmpty(picture) ? null : TextureManager.Get(picture);
         }
 
         public override void Update(GameTime gameTime, InputManager input)
@@ -318,20 +329,30 @@ namespace TheLostRobotStory.Scenes
             float fadeOut = _time > Duration ? 1f - MathHelper.Clamp((_time - Duration) / 0.6f, 0f, 1f) : 1f;
             float text = fadeIn * fadeOut;
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Display.Transform);
+            spriteBatch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Display.Transform);
 
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * fadeOut);
+
+            // the chapter's picture behind the title, pushed in slowly and darkened in the middle
+            if (_picture != null)
+            {
+                StoryScene.DrawCover(spriteBatch, _picture, w, h, _time, fadeOut, 0.5f);
+                Ui.Rect(spriteBatch, new Rectangle(0, (int)(h * 0.26f), w, (int)(h * 0.46f)), Theme.Background * (0.62f * fadeOut));
+                spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White * fadeOut);
+            }
 
             // thin line that grows under the title
             int lineWidth = (int)(w * 0.4f * MathHelper.Clamp(_time / 1.2f, 0f, 1f));
             Theme.Divider(spriteBatch, w / 2f, h * 0.52f, lineWidth, Theme.Accent * fadeOut);
 
             Ui.TextCentered(spriteBatch, Theme.Mono, "// " + _chapter, w / 2f, h * 0.32f, Theme.AccentLight * text, 1.25f);
-            Ui.TextCentered(spriteBatch, Theme.Heading, _title, w / 2f, h * 0.38f, Theme.Text * text, Theme.TitleScale(3f));
-            Ui.TextCentered(spriteBatch, Theme.Mono, _area, w / 2f, h * 0.56f, Theme.TextDim * text);
+            // long titles in some languages shrink a bit rather than run off the screen
+            float titleScale = Ui.Fit(Theme.Heading, _title, w - 120, Theme.TitleScale(3f));
+            Ui.TextCentered(spriteBatch, Theme.Heading, _title, w / 2f, h * 0.38f, Theme.Text * text, titleScale);
+            Ui.TextCentered(spriteBatch, Theme.Mono, _area, w / 2f, h * 0.56f, Theme.TextDim * text, Ui.Fit(Theme.Mono, _area, w - 120));
 
             float goalAlpha = MathHelper.Clamp((_time - 1.2f) / 0.8f, 0f, 1f) * fadeOut;
-            Ui.TextCentered(spriteBatch, font, _goal, w / 2f, h * 0.64f, Theme.Text * goalAlpha);
+            Ui.TextCentered(spriteBatch, font, Ui.WrapCached(font, _goal, w * 0.7f), w / 2f, h * 0.64f, Theme.Text * goalAlpha);
 
             spriteBatch.End();
         }
@@ -483,7 +504,7 @@ namespace TheLostRobotStory.Scenes
                 spriteBatch,
                 Theme.Mono,
                 "[ENTER] CONTINUE    [ESC] SKIP",
-                new Vector2(Scenes.ScreenWidth - 320, Scenes.ScreenHeight - 40),
+                new Vector2(Scenes.ScreenWidth - 40 - Ui.Measure(Theme.Mono, "[ENTER] CONTINUE    [ESC] SKIP").X, Scenes.ScreenHeight - 40),
                 Theme.TextMuted);
 
             spriteBatch.End();
@@ -518,15 +539,16 @@ namespace TheLostRobotStory.Scenes
             spriteBatch.Draw(Theme.Vignette, Scenes.Screen, Color.White);
         }
 
-        private void DrawPicture(SpriteBatch spriteBatch, Texture2D picture, float time, float alpha)
-        {
-            int w = Scenes.ScreenWidth, h = Scenes.ScreenHeight;
+        private void DrawPicture(SpriteBatch spriteBatch, Texture2D picture, float time, float alpha) =>
+            DrawCover(spriteBatch, picture, Scenes.ScreenWidth, Scenes.ScreenHeight, time, alpha, 0.65f);
 
-            // cover the screen, then push in very slowly towards the right of the picture
+        // fill the screen with a picture, pushing in very slowly; anchorX picks which side it pushes towards
+        public static void DrawCover(SpriteBatch spriteBatch, Texture2D picture, int w, int h, float time, float alpha, float anchorX)
+        {
             float cover = Math.Max(w / (float)picture.Width, h / (float)picture.Height);
             float zoom = cover * (1.02f + Math.Min(time, 20f) * 0.004f);
             Vector2 size = new Vector2(picture.Width, picture.Height) * zoom;
-            Vector2 at = new Vector2((w - size.X) * 0.65f, (h - size.Y) * 0.5f);
+            Vector2 at = new Vector2((w - size.X) * anchorX, (h - size.Y) * 0.5f);
 
             spriteBatch.Draw(picture, new Rectangle((int)at.X, (int)at.Y, (int)size.X, (int)size.Y), Color.White * alpha);
         }

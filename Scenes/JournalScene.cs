@@ -86,7 +86,7 @@ namespace TheLostRobotStory.Scenes
             int split = panel.X + (int)(panel.Width * 0.38f);
 
             if (entries.Count == 0)
-                Ui.Text(spriteBatch, mono, "No jobs yet. Talk to the machines in Haven.", new Vector2(listX, listY), Theme.TextDim);
+                Ui.Text(spriteBatch, mono, Ui.WrapCached(mono, "No jobs yet. Talk to the machines in Haven.", split - listX - 20), new Vector2(listX, listY), Theme.TextDim);
 
             for (int i = 0; i < entries.Count; i++)
             {
@@ -102,7 +102,7 @@ namespace TheLostRobotStory.Scenes
 
                 string mark = done ? "[x]" : q.Id == _tracked ? "[>]" : "[ ]";
                 Ui.Text(spriteBatch, mono, mark, new Vector2(listX, y), done ? Theme.Positive : Theme.AccentLight);
-                Ui.Text(spriteBatch, font, q.Title, new Vector2(listX + 40, y - 1), done ? Theme.TextMuted : Theme.Text);
+                Ui.Text(spriteBatch, font, q.Title, new Vector2(listX + 40, y - 1), done ? Theme.TextMuted : Theme.Text, Ui.Fit(font, q.Title, split - listX - 60));
             }
 
             Ui.Rect(spriteBatch, new Rectangle(split, panel.Y + 92, 1, panel.Height - 170), Theme.Line);
@@ -115,13 +115,13 @@ namespace TheLostRobotStory.Scenes
                 int dx = split + 28, dy = panel.Y + 92;
                 int width = panel.Right - dx - 28;
 
-                Ui.Text(spriteBatch, font, q.Title, new Vector2(dx, dy), Theme.Text);
+                Ui.Text(spriteBatch, font, q.Title, new Vector2(dx, dy), Theme.Text, Ui.Fit(font, q.Title, width));
 
                 NpcDef giver = QuestBook.GetNpc(q.Giver);
                 if (giver != null)
-                    Ui.Text(spriteBatch, mono, "FROM " + giver.Name, new Vector2(dx, dy + 26), LevelInfo.ParseColor(giver.Color, Theme.Warning));
+                    Ui.Text(spriteBatch, mono, Loc.F("FROM {0}", giver.Name), new Vector2(dx, dy + 26), LevelInfo.ParseColor(giver.Color, Theme.Warning));
 
-                string description = Ui.Wrap(font, q.Description, width);
+                string description = Ui.WrapCached(font, q.Description, width);
                 Ui.Text(spriteBatch, font, description, new Vector2(dx, dy + 56), Theme.TextDim);
 
                 int stepY = dy + 70 + (int)font.MeasureString(description).Y;
@@ -137,8 +137,10 @@ namespace TheLostRobotStory.Scenes
 
                     string text = current ? _tracker.StepText(q, q.Steps[i], state) : q.Steps[i].Text;
                     Ui.Text(spriteBatch, mono, done ? "[x]" : "[ ]", new Vector2(dx, stepY), done ? Theme.Positive : Theme.AccentLight);
-                    Ui.Text(spriteBatch, font, text, new Vector2(dx + 36, stepY - 1), done ? Theme.TextMuted : Theme.Text);
-                    stepY += 28;
+                    // long steps wrap under themselves instead of running out of the panel
+                    string wrapped = Ui.WrapCached(font, text, width - 36);
+                    Ui.Text(spriteBatch, font, wrapped, new Vector2(dx + 36, stepY - 1), done ? Theme.TextMuted : Theme.Text);
+                    stepY += (int)font.MeasureString(wrapped).Y + 6;
                 }
 
                 if (state.Status == QuestStatus.Done)
@@ -152,11 +154,11 @@ namespace TheLostRobotStory.Scenes
             Ui.Rect(spriteBatch, new Rectangle(panel.X + 1, sy - 10, panel.Width - 2, 1), Theme.Line);
 
             string stats =
-                $"SCRAP {_save.Scrap}     MACHINES FREED {_save.MachinesFreed}     " +
-                $"LOGS {_save.ReadLogs.Count}     DATA {_save.CollectedItems.Count(k => k.StartsWith("frag:"))}";
+                Loc.F("SCRAP {0}     MACHINES FREED {1}     ", _save.Scrap, _save.MachinesFreed) +
+                Loc.F("LOGS {0}     DATA {1}", _save.ReadLogs.Count, _save.CollectedItems.Count(k => k.StartsWith("frag:")));
 
             Ui.Text(spriteBatch, mono, stats, new Vector2(panel.X + 28, sy + 4), Theme.TextDim);
-            Ui.Text(spriteBatch, mono, "TAB / ESC close", new Vector2(panel.Right - 160, sy + 4), Theme.TextMuted);
+            Ui.Text(spriteBatch, mono, "TAB / ESC close", new Vector2(panel.Right - 28 - Ui.Measure(mono, "TAB / ESC close").X, sy + 4), Theme.TextMuted);
 
             spriteBatch.End();
         }

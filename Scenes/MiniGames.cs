@@ -89,8 +89,8 @@ namespace TheLostRobotStory.Scenes
             Theme.Panel(spriteBatch, panel, Theme.Accent, 0.97f);
             Theme.Brackets(spriteBatch, new Rectangle(panel.X - 6, panel.Y - 6, panel.Width + 12, panel.Height + 12), Theme.Accent * 0.5f, 14);
 
-            Ui.Text(spriteBatch, Theme.Mono, "// " + Title, new Vector2(panel.X + 24, panel.Y + 16), Theme.AccentLight);
-            Ui.Text(spriteBatch, Theme.Mono, Help, new Vector2(panel.X + 24, panel.Bottom - 30), Theme.TextMuted);
+            Ui.Text(spriteBatch, Theme.Mono, "// " + Loc.T(Title), new Vector2(panel.X + 24, panel.Y + 16), Theme.AccentLight);
+            Ui.Text(spriteBatch, Theme.Mono, Help, new Vector2(panel.X + 24, panel.Bottom - 30), Theme.TextMuted, Ui.Fit(Theme.Mono, Help, panel.Width - 48));
 
             DrawGame(spriteBatch, new Rectangle(panel.X + 24, panel.Y + 48, panel.Width - 48, panel.Height - 90));
 
@@ -326,7 +326,7 @@ namespace TheLostRobotStory.Scenes
             Rectangle bar = new Rectangle(area.X, area.Y, area.Width, 8);
             Ui.Rect(spriteBatch, bar, Theme.Line);
             Ui.Rect(spriteBatch, new Rectangle(bar.X, bar.Y, (int)(bar.Width * (1f - left)), bar.Height), Theme.Accent);
-            Ui.Text(spriteBatch, Theme.Mono, $"CORE TRACE {(int)((1f - left) * 100)}%", new Vector2(area.X, area.Y + 12), left < 0.3f ? Theme.Accent : Theme.TextDim);
+            Ui.Text(spriteBatch, Theme.Mono, Loc.F("CORE TRACE {0}%", (int)((1f - left) * 100)), new Vector2(area.X, area.Y + 12), left < 0.3f ? Theme.Accent : Theme.TextDim);
 
             // ports
             Rectangle source = new Rectangle(ox - 26, oy + _sourceRow * cell + cell / 2 - 8, 20, 16);
@@ -446,7 +446,7 @@ namespace TheLostRobotStory.Scenes
             int needleX = track.X + (int)(track.Width * _needle);
             Ui.Rect(spriteBatch, new Rectangle(needleX - 2, track.Y - 16, 4, track.Height + 32), _flash > 0 ? (_hit ? Theme.Positive : Theme.Accent) : Theme.Text);
 
-            Ui.TextCentered(spriteBatch, Theme.Mono, $"ROUND {Math.Min(_round + 1, _rounds)}/{_rounds}", area.Center.X, area.Y + 20, Theme.TextDim);
+            Ui.TextCentered(spriteBatch, Theme.Mono, Loc.F("ROUND {0}/{1}", Math.Min(_round + 1, _rounds), _rounds), area.Center.X, area.Y + 20, Theme.TextDim);
 
             for (int i = 0; i < 3; i++)
                 Ui.Rect(spriteBatch, new Rectangle(area.Center.X - 30 + i * 22, area.Y + 50, 14, 6), i < _misses ? Theme.Accent : Theme.Line);
@@ -721,8 +721,9 @@ namespace TheLostRobotStory.Scenes
                 }
             }
 
-            Ui.Text(spriteBatch, Theme.Mono, $"SCORE {Score:00000}", new Vector2(ox + 12, oy + 10), green);
-            Ui.Text(spriteBatch, Theme.Mono, $"BEST {_best:00000}", new Vector2(ox + screen.Width - 130, oy + 10), green * 0.7f);
+            Ui.Text(spriteBatch, Theme.Mono, Loc.F("SCORE {0:00000}", Score), new Vector2(ox + 12, oy + 10), green);
+            string best = Loc.F("BEST {0:00000}", _best);
+            Ui.Text(spriteBatch, Theme.Mono, best, new Vector2(ox + screen.Width - 12 - Ui.Measure(Theme.Mono, best).X, oy + 10), green * 0.7f);
 
             if (!_started || _dead)
             {
@@ -730,7 +731,7 @@ namespace TheLostRobotStory.Scenes
                 bool blink = (int)(_time * 2) % 2 == 0;
 
                 Ui.TextCentered(spriteBatch, Theme.Mono, title, screen.Center.X, oy + 110, green);
-                Ui.TextCentered(spriteBatch, Theme.Mono, $"REACH {_target} FOR A PRIZE", screen.Center.X, oy + 140, green * 0.6f);
+                Ui.TextCentered(spriteBatch, Theme.Mono, Loc.F("REACH {0} FOR A PRIZE", _target), screen.Center.X, oy + 140, green * 0.6f);
 
                 if (blink)
                     Ui.TextCentered(spriteBatch, Theme.Mono, "SPACE play   ESC leave", screen.Center.X, oy + 180, green * 0.8f);
@@ -793,7 +794,7 @@ namespace TheLostRobotStory.Scenes
         public override void OnEnter()
         {
             base.OnEnter();
-            Subtitle = $"SCRAP {_save.Scrap}";
+            Subtitle = Loc.F("SCRAP {0}", _save.Scrap);
         }
 
         protected override void OnBack() => Scenes.Pop();
@@ -803,12 +804,12 @@ namespace TheLostRobotStory.Scenes
             int level = _save.UpgradeLevel(u.Id);
 
             if (!u.Available(_save))
-                return $"{u.Name}  [LOCKED]";
+                return Loc.F("{0}  [LOCKED]", Loc.T(u.Name));
 
             if (level >= u.Costs.Length)
-                return $"{u.Name}  [MAX]";
+                return Loc.F("{0}  [MAX]", Loc.T(u.Name));
 
-            return $"{u.Name} {level + 1}/{u.Costs.Length}  -  {u.Description}  ({u.Costs[level]} scrap)";
+            return Loc.F("{0} {1}/{2}  -  {3}  ({4} scrap)", Loc.T(u.Name), level + 1, u.Costs.Length, Loc.T(u.Description), u.Costs[level]);
         }
 
         private bool CanBuy(UpgradeDef u)
@@ -832,7 +833,7 @@ namespace TheLostRobotStory.Scenes
 
                 _save.Scrap -= cost;
                 _save.Upgrades[u.Id] = _save.UpgradeLevel(u.Id) + 1;
-                Subtitle = $"SCRAP {_save.Scrap}";
+                Subtitle = Loc.F("SCRAP {0}", _save.Scrap);
 
                 AudioManager.Play("upgrade");
                 _onBought?.Invoke(u);

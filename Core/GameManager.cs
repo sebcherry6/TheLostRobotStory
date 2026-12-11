@@ -30,6 +30,7 @@ namespace TheLostRobotStory.Core
         public Func<bool> ExtraDoorCondition;
 
         public event Action<Enemy> EnemyKilled;
+        public event Action<Enemy, bool, int> EnemyHit;   // enemy, damage landed, side R-01 hit from
         public event Action<string> HealthUpgradeCollected;
         public event Action<DataFragment> FragmentCollected;
         public event Action<PowerSwitch> SwitchActivated;
@@ -186,6 +187,7 @@ namespace TheLostRobotStory.Core
             float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
             _worldManager.Update(gameTime, Player);
+            Player.RideMovingPlatform(NearSolids(Player.Bounds, 72));
 
             UpdateConveyorPush();
 
@@ -202,7 +204,7 @@ namespace TheLostRobotStory.Core
             UpdatePlates();
             UpdateBlocks(dt);
             UpdateSideContent(dt);
-            Player.ApplyPlatformCollision(CurrentLevel._movingPlatforms);
+            Player.ApplyPlatformCollision(CurrentLevel._movingPlatforms, dt);
 
             if (Player.AttackStarted)
                 _hitThisSwing.Clear();
@@ -395,6 +397,9 @@ namespace TheLostRobotStory.Core
                     !(enemy is Boss) && enemy.Tag != "ambush" &&
                     Vector2.DistanceSquared(enemy.Center, Player.Center) > SleepDistance * SleepDistance;
 
+                if (enemy is Boss walker)
+                    walker.Pools = CurrentLevel._acidPools;
+
                 if (!asleep)
                     enemy.Update(gameTime, NearSolids(enemy.Bounds, enemy is Boss ? 96 : 64), Player, _projectiles);
 
@@ -406,7 +411,8 @@ namespace TheLostRobotStory.Core
                     int side = Player.Center.X < enemy.Center.X ? -1 : 1;
                     bool landed = enemy.TakeHit(Player.MeleeDamage, false, side);
 
-                    _particles.SpawnExplosion(enemy.Center, landed ? Color.Orange : Color.White);
+                    _particles.SpawnSparks(enemy.Center, landed ? Color.Orange : Color.White, landed ? 12 : 6);
+                    EnemyHit?.Invoke(enemy, landed, side);
                 }
 
                 if (enemy is Boss boss && boss.SpawnedEnemies.Count > 0)

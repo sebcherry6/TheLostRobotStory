@@ -110,7 +110,7 @@ namespace TheLostRobotStory.World
             if (IsPlayerNear)
             {
                 SpriteFont font = Theme.Mono;
-                Vector2 size = font.MeasureString(Ui.Safe(Def.Name));
+                Vector2 size = font.MeasureString(Ui.Safe(Loc.T(Def.Name)));
                 Vector2 at = new Vector2(Bounds.Center.X - size.X / 2f, Bounds.Y - size.Y - 6);
 
                 spriteBatch.Draw(TextureManager.Pixel, new Rectangle((int)at.X - 4, (int)at.Y - 1, (int)size.X + 8, (int)size.Y + 2), Theme.Background * 0.8f);

@@ -129,6 +129,9 @@ namespace TheLostRobotStory.Core
 
         // window size when not fullscreen (fullscreen always uses the monitor's resolution)
         public string WindowSize { get; set; } = "1280x720";
+
+        // en, pl, de, fr, es (see Loc.Languages)
+        public string Language { get; set; } = "en";
         public List<string> EndingsSeen { get; set; } = new();
     }
 

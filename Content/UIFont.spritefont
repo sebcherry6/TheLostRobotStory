@@ -41,7 +41,7 @@ with.
     If you uncomment this line, the default character will be substituted if you draw
     or measure text that contains characters which were not included in the font.
     -->
-    <!-- <DefaultCharacter>*</DefaultCharacter> -->
+    <DefaultCharacter>?</DefaultCharacter>
 
     <!--
     CharacterRegions control what letters are available in the font. Every
@@ -54,6 +54,11 @@ with.
       <CharacterRegion>
         <Start>&#32;</Start>
         <End>&#126;</End>
+      </CharacterRegion>
+      <!-- accented letters for Polish, German, French and Spanish (only the ones this font has) -->
+      <CharacterRegion>
+        <Start>&#160;</Start>
+        <End>&#383;</End>
       </CharacterRegion>
     </CharacterRegions>
   </Asset>
