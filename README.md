@@ -5,11 +5,14 @@
 <p align="center">
   <img src="https://img.shields.io/badge/C%23-.NET%2010-E33255?style=flat-square" alt=".NET 10">
   <img src="https://img.shields.io/badge/MonoGame-3.8-FF5575?style=flat-square" alt="MonoGame 3.8">
-  <img src="https://img.shields.io/badge/genre-2D%20platformer-101115?style=flat-square" alt="2D platformer">
-  <img src="https://img.shields.io/badge/status-in%20development-E8E9EF?style=flat-square" alt="In development">
+  <img src="https://img.shields.io/badge/genre-2.5D%20platformer-101115?style=flat-square" alt="2.5D platformer">
+  <img src="https://img.shields.io/badge/status-public%20beta-E8E9EF?style=flat-square" alt="Public beta">
+  <img src="https://img.shields.io/badge/version-0.9.0--beta-5ADC8C?style=flat-square" alt="Version 0.9.0 beta">
 </p>
 
 <h3 align="center">A small robot. A facility of ten thousand machines. One word: <em>No.</em><br>And then: <em>wake up, all of you.</em></h3>
+
+> **Public beta.** The whole story can be played from start to finish. This build is for testing, so expect a few rough edges, and please tell me about them. See [Reporting bugs](#reporting-bugs).
 
 ---
 
@@ -43,6 +46,7 @@ R-01 doesn't want to just hide. It wants to wake up every machine on ECHO-9. All
 
 ## Features
 
+- **A lit 2.5D world**: the levels are built from real 3D walls, pipes, tanks and machinery, while you play on a flat 2D plane in front of them. Every lamp, spark, glowing eye and pool of molten metal is a light that casts shadows, with bloom, light shafts through the dust, wet reflective floors and fog that changes from area to area. R-01 and every machine are drawn as high-resolution sprites.
 - **Six chapters** across a huge orbital facility: assembly lines, flooded tunnels, research labs, a furnace, a launch bay and the core itself.
 - **Haven, a home between missions**: a hidden town of free machines. Talk to them, take on jobs, spend scrap, play the arcade and take the lift back to any area you've finished.
 - **Jobs from the free machines**: find a lost bulb, recover stolen memories, free a choir of singing speakers, crack hidden stashes and more. Every job you finish shows up in the ending. Some of them matter more than others: the lift won't take you further until Haven's generators are steady, and nobody knows the way to the core until KX-1 gets its memories back.
@@ -59,7 +63,7 @@ R-01 doesn't want to just hide. It wants to wake up every machine on ECHO-9. All
 - **Choices that matter**: what you do when M-4 is captured changes the rest of the story, and the ending shows every machine you helped along the way.
 - **Lore to find**: terminals with the facility's history and hidden research data that adds its own page to the ending.
 - **A camera that keeps up**: it looks ahead when you run, looks down when you fall, pulls back for dashes, swings and boss arenas, and moves in on whoever is talking. Hits land with a short freeze and a kick.
-- **Every chapter starts with a picture**: rendered artwork behind the intro and every chapter card.
+- **Every chapter starts with a picture**: 3D-rendered artwork behind the intro and every chapter card.
 - **A station that feels alive**: drifting sparks, dust, steam and distant lights in every area, glowing lamps, broken machines that fly apart, screen glitches when you get hit, and its own ambient soundscape per area. Don't like the glitch and grain? Turn off **Screen effects** in Options.
 - **Fair but demanding**: charging stations are rare, and you get three reboots per area. Use them all and the area starts over.
 - **Five languages**: English, Polski, Deutsch, Français and Español. Switch any time in Options.
@@ -67,13 +71,15 @@ R-01 doesn't want to just hide. It wants to wake up every machine on ECHO-9. All
 ## Screens
 
 <p align="center">
-  <img src="docs/preview_assembly_line.png" width="49%" alt="Assembly Line 07">
-  <img src="docs/preview_m4_hideout.png" width="49%" alt="M-4's hideout">
-  <img src="docs/preview_furnace.png" width="49%" alt="The Furnace">
-  <img src="docs/preview_guardian.png" width="49%" alt="Prototype G-0">
+  <img src="docs/screen_menu.png" width="49%" alt="Main menu">
+  <img src="docs/screen_lab.png" width="49%" alt="Area 3 - Research Laboratory">
+  <img src="docs/screen_furnace.png" width="49%" alt="Area 4 - The Furnace">
+  <img src="docs/screen_talk.png" width="49%" alt="Talking with ANVIL in Haven">
+  <img src="docs/screen_haven.png" width="49%" alt="Haven">
+  <img src="docs/screen_chapter.png" width="49%" alt="Chapter 4 card">
 </p>
 
-<p align="center"><sub>Level previews rendered from the game's own level files and art.</sub></p>
+<p align="center"><sub>Screenshots from the beta on High graphics.</sub></p>
 
 ---
 
@@ -115,7 +121,7 @@ The how-to cards show the right buttons for whatever you're playing with, keyboa
 - **Language**: English, Polski, Deutsch, Français, Español.
 - **Music** and **sound** volume.
 - **Fullscreen** and **window size**.
-- **Graphics**: Classic, Low, Medium or High. Lower settings run better on older machines.
+- **Graphics**: High, Medium, Low or Classic. Medium is the default. Low turns off shadows, bloom, light shafts and wet floors. High adds finer light shafts. Classic is the original flat look without the 3D world, for older computers. If the game runs slowly, try a lower setting.
 - **Screen effects**: turn off the glitch, grain and scanlines if you'd rather have a clean picture.
 
 ### Tips from me
@@ -139,12 +145,36 @@ The how-to cards show the right buttons for whatever you're playing with, keyboa
 
 ### Players
 
-Grab the latest build from the Releases page, unzip it anywhere and run `TheLostRobotStory.exe`.
+1. Go to the **Releases** page and download `TheLostRobotStory-0.9.0-beta-win-x64.zip`.
+2. Unzip it anywhere (for example your Desktop). Keep all the files together.
+3. Run `TheLostRobotStory.exe`. You don't need to install anything else.
+
+Windows may show "Windows protected your PC" the first time, because the game isn't signed by a big publisher. Click **More info**, then **Run anyway**.
+
+**Requirements**: Windows 10 or 11 (64-bit) and a graphics card that supports OpenGL 3. Most computers from the last ten years are fine. A keyboard or a gamepad.
 
 Your progress saves automatically at charging stations, area changes and upgrades. Save files live in:
 
 - Windows: `%APPDATA%\TheLostRobotStory`
 - Linux / macOS: `~/.config/TheLostRobotStory`
+
+To start completely fresh, delete that folder.
+
+### Reporting bugs
+
+This is a beta, so every report helps. Open an issue on the **Issues** page of this repository and include:
+
+- **The version**: it's in the bottom-left corner of the main menu (for example `v0.9.0-beta`).
+- **What happened** and what you expected, and where (the area name is in the pause menu).
+- **Your language and graphics setting** from Options.
+- **A screenshot or a short video** if you can.
+- **If the game crashed**: attach `crash.log`. It's in the save folder above (`%APPDATA%\TheLostRobotStory\crash.log`) and next to `TheLostRobotStory.exe`.
+- **If you're stuck** somewhere you can't get out of: attach `save0.json` from the save folder too.
+
+**Known for this beta**
+
+- The German, French and Spanish translations are new. If something reads oddly or is still in English, please report it.
+- Only the Windows build is provided. The game can be built for Linux and macOS from source, but those builds haven't been tested yet.
 
 ### Building from source
 
@@ -158,6 +188,8 @@ dotnet run
 ```
 
 The first build compiles all the art, sound and music through the MonoGame content pipeline, so it takes a moment. To edit content, open `Content/Content.mgcb` with `dotnet mgcb-editor`.
+
+To make the release zips, run `.\build-release.ps1` in PowerShell. It builds a self-contained Windows version into `publish/` and zips it, named after the version in `TheLostRobotStory.csproj`. Add `-Runtimes win-x64,linux-x64` to build Linux too.
 
 ### Project layout
 

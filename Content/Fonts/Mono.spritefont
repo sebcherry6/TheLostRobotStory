@@ -16,10 +16,6 @@ this folder (free from jetbrains.com/lp/mono). Add this file in the MGCB editor 
         <Start>&#32;</Start>
         <End>&#126;</End>
       </CharacterRegion>
-      <CharacterRegion>
-        <Start>&#160;</Start>
-        <End>&#383;</End>
-      </CharacterRegion>
     </CharacterRegions>
   </Asset>
 </XnaContent>

@@ -7,6 +7,15 @@
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <PropertyGroup>
+    <!-- bump these for every release; the version shows on the main menu and in crash.log -->
+    <Version>0.9.0</Version>
+    <InformationalVersion>0.9.0-beta</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>The Lost Robot Story</Product>
+    <Company>WebCherry</Company>
+    <Copyright>WebCherry</Copyright>
+  </PropertyGroup>
+  <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Icon.ico</ApplicationIcon>
   </PropertyGroup>

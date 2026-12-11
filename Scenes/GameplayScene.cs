@@ -625,29 +625,32 @@ namespace TheLostRobotStory.Scenes
             if (_cinematic)
                 _letterbox = Math.Min(1f, _letterbox + dt * 3f);
 
-            if (_focus.HasValue)
+            // the dialogue box covers the bottom of the screen, so frame people in the upper part
+            // and let the camera go below the level's floor if that's what it takes
+            float lift = 0.05f * Scenes.ScreenHeight;
+            const float below = 260f;
+
+            // whoever is talking wins; a story focus (a door, the cage) frames the lines nobody says
+            Vector2? who = SpeakerPosition(_speaker);
+
+            if (who.HasValue)
             {
-                _camera.Frame(_focus.Value, 1.08f, dt);
+                // lean towards the speaker but keep R-01 in shot when it's someone else
+                Vector2 player = PlayerCenter;
+                float gap = Math.Abs(who.Value.X - player.X);
+                Vector2 target = gap < 4f ? player : Vector2.Lerp(player, who.Value, 0.65f);
+                float zoom = MathHelper.Clamp(Scenes.ScreenWidth * 0.75f / (gap + 260f), 1.15f, 1.4f);
+
+                _camera.Frame(target + new Vector2(0, lift / zoom), zoom, dt, below);
+            }
+            else if (_focus.HasValue)
+            {
+                _camera.Frame(_focus.Value + new Vector2(0, lift / 1.25f), 1.25f, dt, below);
             }
             else
             {
-                Vector2? who = SpeakerPosition(_speaker);
-
-                if (who.HasValue)
-                {
-                    // lean towards the speaker but keep R-01 in shot when it's someone else
-                    Vector2 player = PlayerCenter;
-                    float gap = Math.Abs(who.Value.X - player.X);
-                    Vector2 target = gap < 4f ? player : Vector2.Lerp(player, who.Value, 0.65f);
-                    float zoom = MathHelper.Clamp(Scenes.ScreenWidth * 0.75f / (gap + 260f), 1.05f, 1.3f);
-
-                    _camera.Frame(target + new Vector2(0, -20f), zoom, dt);
-                }
-                else
-                {
-                    // system messages, terminals and so on: just ease in a little
-                    _camera.Frame(PlayerCenter + new Vector2(0, -20f), 1.08f, dt);
-                }
+                // system messages, terminals and so on: just ease in a little
+                _camera.Frame(PlayerCenter + new Vector2(0, lift / 1.15f), 1.15f, dt, below);
             }
 
             UpdateShake(dt);
@@ -1008,7 +1011,8 @@ namespace TheLostRobotStory.Scenes
             if (HasFlag("m4_captured") && !HasFlag("m4_rescued") && Level.CagePosition.HasValue)
                 list.Add(("Optional: rescue M-4", false));
 
-            if (Level._doors.Count > 0)
+            // Haven's exit is the lift, which gets its own line below
+            if (Level._doors.Count > 0 && Info.Id != "haven")
                 list.Add((_gameManager.ExitOpen ? "Reach the exit" : "Exit sealed", false));
 
             if (Info.Id == "haven")
@@ -1060,10 +1064,11 @@ namespace TheLostRobotStory.Scenes
             if (Level == null)
                 return "";
 
-            var lines = new List<string> { Info.Title };
+            // translated line by line here, the joined text won't match anything in the language files
+            var lines = new List<string> { Loc.T(Info.Title) };
 
             foreach (var (text, done) in BuildObjectives())
-                lines.Add((done ? "[x] " : "[ ] ") + text);
+                lines.Add((done ? "[x] " : "[ ] ") + Loc.T(text));
 
             lines.Add(Loc.F("Logs read: {0}/{1}   ", _save.ReadLogs.Count, StoryData.Instance.Logs.Count) +
                       Loc.F("Research data: {0}/{1}", CollectedFragments, LevelDatabase.TotalFragments));
@@ -1664,7 +1669,7 @@ namespace TheLostRobotStory.Scenes
                 Ui.TextCentered(spriteBatch, font, text, w / 2f, 130, Theme.Text * alpha);
             }
 
-            if (_titleTimer > 0)
+            if (_titleTimer > 0 && _letterbox < 0.5f)
             {
                 float alpha = Math.Min(1f, _titleTimer);
                 Ui.TextCentered(spriteBatch, Theme.Heading, _titleText, w / 2f, h * 0.3f, Theme.Text * alpha, Ui.Fit(Theme.Heading, _titleText, w - 80, Theme.TitleScale(2f)));
@@ -1863,6 +1868,7 @@ namespace TheLostRobotStory.Scenes
                 Vector2 tip = new Vector2(screen.X, screen.Y - 30 + bob);
 
                 DrawArrowHead(spriteBatch, tip, MathHelper.PiOver2, 12, color * pulse);
+                Ui.TextCentered(spriteBatch, font, label, tip.X + 2, tip.Y - 32, Color.Black * 0.75f);
                 Ui.TextCentered(spriteBatch, font, label, tip.X, tip.Y - 34, color * pulse);
                 return;
             }
@@ -1885,10 +1891,19 @@ namespace TheLostRobotStory.Scenes
 
             string text = $"{Loc.T(label)} {metres}m";
             Vector2 size = font.MeasureString(Ui.Safe(text));
-            Vector2 textPos = edge - new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * 34f;
+            // push the label in from the arrow far enough that the arrow never sits on top of it
+            Vector2 unit = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
+            float reach = 32f + Math.Abs(unit.X) * size.X / 2f + Math.Abs(unit.Y) * size.Y / 2f;
+            Vector2 textPos = edge - unit * reach;
 
             textPos.X = MathHelper.Clamp(textPos.X, size.X / 2f + 8, w - size.X / 2f - 8);
-            textPos.Y = MathHelper.Clamp(textPos.Y, 8, h - size.Y - 8);
+            textPos.Y = MathHelper.Clamp(textPos.Y, size.Y / 2f + 8, h - size.Y / 2f - 8);
+
+            // dark outline so the label reads over bright lamps and molten metal
+            for (int ox = -1; ox <= 1; ox++)
+                for (int oy = -1; oy <= 1; oy++)
+                    if (ox != 0 || oy != 0)
+                        Ui.TextCentered(spriteBatch, font, text, textPos.X + ox * 2, textPos.Y - size.Y / 2f + oy * 2, Color.Black * 0.75f);
 
             Ui.TextCentered(spriteBatch, font, text, textPos.X, textPos.Y - size.Y / 2f, color);
         }

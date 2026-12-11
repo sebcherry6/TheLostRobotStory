@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -565,8 +565,11 @@ namespace TheLostRobotStory.Scenes
             if (endings > 0)
             {
                 Ui.Text(spriteBatch, Theme.Mono, Loc.F("EPILOGUES SEEN {0}", endings),
-                    new Vector2(20, h - 30), Theme.TextDim);
+                    new Vector2(20, h - 54), Theme.TextDim);
             }
+
+            // build number, so screenshots in bug reports show which version they came from
+            Ui.Text(spriteBatch, Theme.Mono, "v" + GameVersion.Text, new Vector2(20, h - 30), Theme.TextMuted);
         }
     }
 
