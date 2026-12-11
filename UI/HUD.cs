@@ -38,9 +38,16 @@ namespace TheLostRobotStory
             float time = Sprites.Time;
 
             // ---------- status card: portrait, energy cells, current upgrade, reboots
+            // sized to whatever is in it, translations can be a lot longer than English
+            string state = player.Condition switch { 0 => "ONLINE", 1 => "DAMAGED", _ => "CRITICAL" };
+            string upgrade = UpgradeName(player.EvolutionStage);
+            float rebootsLabel = Ui.Measure(mono, "REBOOTS").X;
+
             int cellsWidth = player.MaxHealth * 19;
-            int cardWidth = Math.Max(330, 92 + cellsWidth + 16);
-            Rectangle card = new Rectangle(14, 12, cardWidth, rebootsLeft >= 0 ? 100 : 78);
+            int topRow = 98 + (int)Ui.Measure(mono, "R-01").X + 12 + (int)Ui.Measure(mono, state).X + 16 + 5 * 14 + 10;
+            int cardWidth = Math.Max(330, Math.Max(98 + cellsWidth + 16, Math.Max(topRow, 98 + (int)Ui.Measure(mono, upgrade).X + 16)));
+            cardWidth = Math.Max(cardWidth, 14 + (int)rebootsLabel + 12 + maxReboots * 22 + 14);
+            Rectangle card = new Rectangle(14, 12, cardWidth, rebootsLeft >= 0 ? 108 : 80);
 
             // the card takes R-01's colour for its current evolution stage
             Color stage = new Color(player.GlowColor);
@@ -65,9 +72,8 @@ namespace TheLostRobotStory
 
             int textX = frame.Right + 14;
             Ui.Text(spriteBatch, mono, "R-01", new Vector2(textX, card.Y + 10), Theme.Text);
-            string state = player.Condition switch { 0 => "ONLINE", 1 => "DAMAGED", _ => "CRITICAL" };
             Color stateColor = player.Condition switch { 0 => Theme.Positive * 0.8f, 1 => Theme.Warning, _ => Theme.AccentLight };
-            Ui.Text(spriteBatch, mono, state, new Vector2(textX + 52, card.Y + 10), stateColor);
+            Ui.Text(spriteBatch, mono, state, new Vector2(textX + Ui.Measure(mono, "R-01").X + 12, card.Y + 10), stateColor);
 
             // evolution: five diamonds along the top right, lit up to the current stage
             for (int i = 0; i < 5; i++)
@@ -98,7 +104,7 @@ namespace TheLostRobotStory
                 Ui.Rect(spriteBatch, new Rectangle(cell.X, cell.Y, cell.Width, 2), Theme.AccentLight * flicker);
             }
 
-            Ui.Text(spriteBatch, mono, UpgradeName(player.EvolutionStage), new Vector2(textX, card.Y + 50), Theme.TextDim);
+            Ui.Text(spriteBatch, mono, upgrade, new Vector2(textX, card.Y + 50), Theme.TextDim);
 
             // reboots: spare respawns before the area restarts, drawn as little batteries
             if (rebootsLeft >= 0)
@@ -108,7 +114,7 @@ namespace TheLostRobotStory
 
                 for (int i = 0; i < maxReboots; i++)
                 {
-                    Rectangle cell = new Rectangle(card.X + 100 + i * 22, card.Y + 83, 15, 9);
+                    Rectangle cell = new Rectangle(card.X + 14 + (int)rebootsLabel + 12 + i * 22, card.Y + 83, 15, 9);
                     bool left = i < rebootsLeft;
                     Color color = left ? Theme.Positive : Theme.Line;
 
@@ -123,17 +129,31 @@ namespace TheLostRobotStory
             if (objectives == null || objectives.Count == 0)
                 return;
 
-            const int width = 360;
-            int lineHeight = Math.Max(20, mono.LineSpacing + 6);
-            Rectangle box = new Rectangle(screenWidth - width - 14, 12, width, 34 + objectives.Count * lineHeight);
+            // the box grows to the longest line (up to a limit) and wraps anything longer
+            const int textLeft = 32;
+            int lineHeight = mono.LineSpacing;
+            const int rowGap = 6;
+
+            // the list only changes a few times a second, so only measure and wrap when it does
+            if (!ReferenceEquals(objectives, _lastObjectives) || _lastLang != Loc.Current)
+            {
+                _lastObjectives = objectives;
+                _lastLang = Loc.Current;
+                Layout(objectives, mono);
+            }
+
+            int width = _boxWidth;
+            int height = _boxHeight;
+            Rectangle box = new Rectangle(screenWidth - width - 14, 12, width, height);
 
             Theme.Panel(spriteBatch, box, Theme.AccentLight);
             Ui.Text(spriteBatch, mono, "// OBJECTIVES", new Vector2(box.X + 14, box.Y + 8), Theme.AccentLight);
 
+            int rowY = box.Y + 32;
+
             for (int i = 0; i < objectives.Count; i++)
             {
-                var (text, done) = objectives[i];
-                int rowY = box.Y + 30 + i * lineHeight;
+                bool done = objectives[i].Done;
 
                 // checkbox
                 Rectangle check = new Rectangle(box.X + 14, rowY + 3, 10, 10);
@@ -145,8 +165,51 @@ namespace TheLostRobotStory
                     Ui.Line(spriteBatch, new Vector2(check.X + 4, check.Y + 8), new Vector2(check.X + 9, check.Y + 1), Theme.Positive, 2f);
                 }
 
-                Ui.Text(spriteBatch, mono, text, new Vector2(box.X + 32, rowY), done ? Theme.TextMuted : Theme.Text);
+                Ui.Text(spriteBatch, mono, _wrapped[i], new Vector2(box.X + textLeft, rowY), done ? Theme.TextMuted : Theme.Text);
+                rowY += LineCount(_wrapped[i]) * lineHeight + rowGap;
             }
+        }
+
+
+        private IReadOnlyList<(string Text, bool Done)> _lastObjectives;
+        private string _lastLang;
+        private int _boxWidth, _boxHeight;
+
+        private void Layout(IReadOnlyList<(string Text, bool Done)> objectives, SpriteFont mono)
+        {
+            const int minWidth = 300, maxWidth = 520, textLeft = 32, padRight = 16;
+            int lineHeight = mono.LineSpacing;
+            const int rowGap = 6;
+
+            float widest = Ui.Measure(mono, "// OBJECTIVES").X + 28;
+            foreach (var (text, _) in objectives)
+                widest = Math.Max(widest, Ui.Measure(mono, text).X + textLeft + padRight);
+
+            int width = (int)MathHelper.Clamp(widest, minWidth, maxWidth);
+            float textWidth = width - textLeft - padRight;
+
+            if (_wrapped.Length < objectives.Count)
+                Array.Resize(ref _wrapped, objectives.Count);
+
+            int height = 34;
+            for (int i = 0; i < objectives.Count; i++)
+            {
+                _wrapped[i] = Ui.Wrap(mono, objectives[i].Text, textWidth);
+                height += LineCount(_wrapped[i]) * lineHeight + rowGap;
+            }
+
+            _boxWidth = width;
+            _boxHeight = height;
+        }
+
+        private string[] _wrapped = new string[8];
+
+        private static int LineCount(string text)
+        {
+            int lines = 1;
+            foreach (char c in text)
+                if (c == '\n') lines++;
+            return lines;
         }
     }
 }

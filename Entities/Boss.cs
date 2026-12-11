@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using TheLostRobotStory.Core;
+using TheLostRobotStory.World;
 
 namespace TheLostRobotStory.Entities
 {
@@ -117,9 +118,92 @@ namespace TheLostRobotStory.Entities
             _attackElapsed += dt;
 
             UpdateBoss(solids, player, projectiles, dt);
+
+            if (!Flying)
+                KeepOutOfPits(solids, dt);
         }
 
         protected virtual bool Flying => false;
+
+        // A walking boss that ends up in a liquid pool (molten metal, acid) can't climb out.
+        // Give it a moment, then put it back on the last floor it stood on properly.
+        // Walking down stairs or off a ledge is fine, it only reacts to pools or falling out of the level.
+        public List<Acid> Pools;
+        private Vector2 _lastSafe = new Vector2(float.NaN);
+        private float _stuckTimer;
+
+        private bool InPool()
+        {
+            if (Pools == null)
+                return false;
+
+            Rectangle body = Bounds;
+            foreach (Acid pool in Pools)
+                if (body.Intersects(pool.Bounds))
+                    return true;
+
+            return false;
+        }
+
+        private void KeepOutOfPits(List<Rectangle> solids, float dt)
+        {
+            bool inPool = InPool();
+            bool fellOut = !float.IsNaN(_lastSafe.Y) && position.Y > _lastSafe.Y + 900;
+
+            if (!inPool && !fellOut)
+            {
+                _stuckTimer = 0f;
+
+                if (_grounded && GroundUnder(solids, Bounds.Left + 2) && GroundUnder(solids, Bounds.Right - 2))
+                    _lastSafe = position;
+
+                return;
+            }
+
+            if (float.IsNaN(_lastSafe.X))
+                return;
+
+            _stuckTimer += dt;
+
+            if (_stuckTimer > 0.5f || fellOut)
+            {
+                position = _lastSafe;
+                velocity = Vector2.Zero;
+                _stuckTimer = 0f;
+                _damagedFlash = 0.15f;
+                AudioManager.Play("boss_dash", 0.6f);
+            }
+        }
+
+        // is there a pool roughly under this x (a bit above us down to a few floors below)?
+        // Used instead of an edge check so walkers still follow you down stairs and off ledges.
+        protected bool PoolAt(float x)
+        {
+            if (Pools == null)
+                return false;
+
+            foreach (Acid pool in Pools)
+            {
+                Rectangle r = pool.Bounds;
+                if (x >= r.Left - 4 && x <= r.Right + 4 && r.Top > Bounds.Top - 200 && r.Top < Bounds.Bottom + 400)
+                    return true;
+            }
+
+            return false;
+        }
+
+        protected bool PoolAhead(int direction) =>
+            PoolAt(direction > 0 ? Bounds.Right + 10 : Bounds.Left - 10);
+
+        // solid ground straight under this x, just below the feet
+        protected bool GroundUnder(List<Rectangle> solids, float x, int depth = 6)
+        {
+            Rectangle probe = new Rectangle((int)x - 1, Bounds.Bottom, 2, depth);
+            foreach (Rectangle tile in solids)
+                if (tile.Intersects(probe))
+                    return true;
+            return false;
+        }
 
         protected abstract void UpdateBoss(List<Rectangle> solids, Player player, List<Projectile> projectiles, float dt);
 

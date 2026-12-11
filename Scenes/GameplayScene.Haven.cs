@@ -42,14 +42,14 @@ namespace TheLostRobotStory.Scenes
 
             _gameManager.ItemCollected += item =>
             {
-                ShowMessage(ItemName(item.Type).ToUpperInvariant() + " RECOVERED", 2.5f);
+                ShowMessage(Loc.F("{0} RECOVERED", Loc.T(ItemName(item.Type)).ToUpperInvariant()), 2.5f);
                 _quests.Refresh();
                 SaveGame();
             };
 
             _gameManager.KeycardCollected += card =>
             {
-                ShowMessage(card.ColorName.ToUpperInvariant() + " KEYCARD - opens the matching door", 2.5f);
+                ShowMessage(Loc.F("{0} KEYCARD - opens the matching door", Loc.T(card.ColorName).ToUpperInvariant()), 2.5f);
                 SaveGame();
             };
 
@@ -338,7 +338,7 @@ namespace TheLostRobotStory.Scenes
 
             ApplyAbilities();
             _quests.Report("upgrade");
-            ShowMessage(upgrade.Name.ToUpperInvariant() + " INSTALLED", 2.5f);
+            ShowMessage(Loc.F("{0} INSTALLED", Loc.T(upgrade.Name).ToUpperInvariant()), 2.5f);
             SaveGame();
         }
 
@@ -349,14 +349,14 @@ namespace TheLostRobotStory.Scenes
             string locked = LiftLock(next);
 
             if (locked == null)
-                yield return ("Continue: " + LevelDatabase.Get(next).Title, next);
+                yield return (Loc.F("Continue: {0}", Loc.T(LevelDatabase.Get(next).Title)), next);
             else
-                yield return ("Continue: LOCKED - " + locked, null);
+                yield return (Loc.F("Continue: LOCKED - {0}", Loc.T(locked)), null);
 
             foreach (LevelInfo info in LevelDatabase.All)
             {
                 if (!info.IsHub && info.Id != "level6" && HasFlag("done:" + info.Id))
-                    yield return ("Revisit: " + info.Title, info.File);
+                    yield return (Loc.F("Revisit: {0}", Loc.T(info.Title)), info.File);
             }
         }
 
@@ -396,7 +396,7 @@ namespace TheLostRobotStory.Scenes
                     if (int.TryParse(arg, out int freed))
                     {
                         _save.MachinesFreed += freed;
-                        ShowMessage($"{freed} MACHINES WOKE UP", 3f);
+                        ShowMessage(Loc.F("{0} MACHINES WOKE UP", freed), 3f);
                     }
                     return true;
 
@@ -440,7 +440,7 @@ namespace TheLostRobotStory.Scenes
                         string key = $"gift:{arg}:{_save.Items.Count}";
                         _save.Items.Add(key);
                         _save.ItemTypes[key] = arg;
-                        ShowMessage(ItemName(arg).ToUpperInvariant() + " RECEIVED", 2.5f);
+                        ShowMessage(Loc.F("{0} RECEIVED", Loc.T(ItemName(arg)).ToUpperInvariant()), 2.5f);
                         _quests.Refresh();
                     }
                     return true;
@@ -485,7 +485,7 @@ namespace TheLostRobotStory.Scenes
                             }
                         }
 
-                        ShowMessage(count > 0 ? $"{count} TURRETS NOW COVER YOU" : "NO TURRETS IN RANGE", 3f);
+                        ShowMessage(count > 0 ? Loc.F("{0} TURRETS NOW COVER YOU", count) : "NO TURRETS IN RANGE", 3f);
                     }
                     return true;
 
@@ -523,7 +523,7 @@ namespace TheLostRobotStory.Scenes
         private void OnQuestStarted(QuestDef quest)
         {
             AudioManager.Play("quest_start");
-            _bannerText = "NEW JOB: " + quest.Title;
+            _bannerText = Loc.F("NEW JOB: {0}", Loc.T(quest.Title));
             _bannerTimer = 3.5f;
             _trackedQuest ??= quest.Id;
         }
@@ -535,7 +535,7 @@ namespace TheLostRobotStory.Scenes
 
             if (step != null)
             {
-                _bannerText = quest.Title + ": " + step.Text;
+                _bannerText = Loc.T(quest.Title) + ": " + Loc.T(step.Text);
                 _bannerTimer = 3.5f;
             }
         }
@@ -543,7 +543,7 @@ namespace TheLostRobotStory.Scenes
         private void OnQuestCompleted(QuestDef quest)
         {
             AudioManager.Play("quest_done");
-            _bannerText = "JOB DONE: " + quest.Title;
+            _bannerText = Loc.F("JOB DONE: {0}", Loc.T(quest.Title));
             _bannerTimer = 4f;
 
             QuestReward reward = quest.Reward;
@@ -586,16 +586,18 @@ namespace TheLostRobotStory.Scenes
                 return null;
 
             QuestStep step = _quests.CurrentStep(quest);
-            return step == null ? null : ("JOB: " + _quests.StepText(quest, step, state), false);
+            return step == null ? null : (Loc.F("JOB: {0}", _quests.StepText(quest, step, state)), false);
         }
 
         // where the tracked job wants R-01 to go, if it's in this area
-        private (Vector2 Target, string Label)? QuestWaypoint()
+        private (Vector2 Target, string Label)? QuestWaypoint() => QuestWaypoint(_trackedQuest);
+
+        private (Vector2 Target, string Label)? QuestWaypoint(string questId)
         {
-            if (_trackedQuest == null)
+            if (questId == null)
                 return null;
 
-            QuestDef quest = QuestBook.Get(_trackedQuest);
+            QuestDef quest = QuestBook.Get(questId);
             QuestStep step = quest != null ? _quests.CurrentStep(quest) : null;
 
             if (step == null || string.IsNullOrEmpty(step.Marker))
@@ -607,7 +609,7 @@ namespace TheLostRobotStory.Scenes
             {
                 string type = marker.Substring(5);
                 var target = Nearest(Level._items.Where(i => !i.Collected && i.Type == type).Select(i => i.Bounds.Center.ToVector2()));
-                return target.HasValue ? (target.Value, "JOB") : null;
+                return target.HasValue ? (target.Value, Loc.T(ItemName(type)).ToUpperInvariant()) : null;
             }
 
             if (marker.StartsWith("panel:"))
@@ -627,10 +629,321 @@ namespace TheLostRobotStory.Scenes
             return npc != null ? (npc.Bounds.Center.ToVector2(), npc.Def.Name) : null;
         }
 
+        // every active job's current target in this area (the tracked one first), so nothing
+        // you still need here goes unmarked
+        private readonly List<(Vector2 Target, string Label, bool Tracked)> _jobMarkers = new();
+
+        private List<(Vector2 Target, string Label, bool Tracked)> QuestWaypoints()
+        {
+            _jobMarkers.Clear();
+
+            if (_quests == null)
+                return _jobMarkers;
+
+            void Add(string id, bool tracked)
+            {
+                if (_jobMarkers.Count >= 4)
+                    return;
+
+                var target = QuestWaypoint(id);
+                if (!target.HasValue)
+                    return;
+
+                foreach (var marker in _jobMarkers)
+                    if (Vector2.DistanceSquared(marker.Target, target.Value.Target) < 4f)
+                        return;
+
+                _jobMarkers.Add((target.Value.Target, target.Value.Label, tracked));
+            }
+
+            Add(_trackedQuest, true);
+
+            foreach (var (def, _) in _quests.Active)
+                if (def.Id != _trackedQuest)
+                    Add(def.Id, false);
+
+            return _jobMarkers;
+        }
+
+        // =====================================================
+        // JOB PARTS ACROSS THE STATION
+        // How many things the active jobs still need, per area. Worked out from levels.json
+        // and the save, so it knows about areas you're not in. Refreshed twice a second.
+        // =====================================================
+
+        private readonly Dictionary<string, int> _partsByArea = new();
+        private float _partsTimer;
+        private static readonly Dictionary<string, int> _cacheCounts = new();
+
+        private Dictionary<string, int> PartsByArea()
+        {
+            if (_partsTimer > 0f)
+                return _partsByArea;
+
+            _partsTimer = 0.5f;
+            _partsByArea.Clear();
+
+            if (_quests == null)
+                return _partsByArea;
+
+            foreach (var (def, _) in _quests.Active)
+            {
+                QuestStep step = _quests.CurrentStep(def);
+                if (step == null || string.IsNullOrEmpty(step.Marker))
+                    continue;
+
+                foreach (LevelInfo info in LevelDatabase.All)
+                {
+                    int left = PartsLeftIn(info, step.Marker);
+                    if (left > 0)
+                        _partsByArea[info.Id] = _partsByArea.GetValueOrDefault(info.Id) + left;
+                }
+            }
+
+            return _partsByArea;
+        }
+
+        private bool Taken(string key) => _save.Items.Contains(key) || _save.CollectedItems.Contains(key);
+
+        private int PartsLeftIn(LevelInfo info, string marker)
+        {
+            int left = 0;
+
+            if (marker.StartsWith("item:"))
+            {
+                string type = marker.Substring(5);
+                for (int i = 0; i < info.Items.Count; i++)
+                    if (info.Items[i] == type && !Taken($"item:{info.Id}:{i}"))
+                        left++;
+            }
+            else if (marker.StartsWith("panel:"))
+            {
+                string id = marker.Substring(6);
+                for (int i = 0; i < info.Panels.Count; i++)
+                    if (info.Panels[i].Id == id && info.Panels[i].Once && !Taken($"panel:{info.Id}:{i}"))
+                        left++;
+            }
+            else if (marker == "cache")
+            {
+                int caches = CacheCount(info);
+                for (int i = 0; i < caches; i++)
+                    if (!Taken($"cache:{info.Id}:{i}"))
+                        left++;
+            }
+
+            return left;
+        }
+
+        // caches only exist as '$' tiles in the map file, so count them once per area
+        private static int CacheCount(LevelInfo info)
+        {
+            if (_cacheCounts.TryGetValue(info.Id, out int count))
+                return count;
+
+            try
+            {
+                string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Content", "Levels", info.File);
+                foreach (char c in System.IO.File.ReadAllText(path))
+                    if (c == '$') count++;
+            }
+            catch (Exception)
+            {
+                count = 0;
+            }
+
+            _cacheCounts[info.Id] = count;
+            return count;
+        }
+
+        // "Area 3, Area 5" for the areas (other than this one) that still hold job parts
+        private string AreasWithParts()
+        {
+            var names = new List<string>();
+
+            foreach (var (id, left) in PartsByArea())
+            {
+                if (left <= 0 || id == Info.Id)
+                    continue;
+
+                names.Add(id.StartsWith("level") ? Loc.F("Area {0}", id.Substring(5)) : Loc.T(LevelDatabase.Get(id + ".txt")?.Title ?? id));
+            }
+
+            names.Sort(StringComparer.Ordinal);
+            return names.Count == 0 ? null : string.Join(", ", names);
+        }
+
+        // =====================================================
+        // HAVEN GUIDANCE: what's holding the lift, and who has work
+        // =====================================================
+
+        // the quest the lift is waiting on (and whether it's been started)
+        private (string Quest, string Giver)? LiftGate()
+        {
+            if (Info.Id != "haven")
+                return null;
+
+            string id = LevelDatabase.Get(NextStoryArea()).Id;
+
+            if (id == "level3" && !_quests.IsDone("generators")) return ("generators", "sprocket");
+            if (id == "level6" && !_quests.IsDone("kx1_memories")) return ("kx1_memories", "kx1");
+            return null;
+        }
+
+        // Haven's main waypoint: the thing in the way of the lift, otherwise the lift itself
+        private (Vector2 Target, string Label)? HavenWaypoint()
+        {
+            var gate = LiftGate();
+
+            if (gate.HasValue)
+            {
+                bool started = _quests.Active.Any(a => a.Def.Id == gate.Value.Quest);
+
+                if (started)
+                {
+                    // the parts might be out in the station, in which case the lift is the way to them
+                    var here = QuestWaypoint(gate.Value.Quest);
+                    if (here.HasValue)
+                        return here;
+                }
+                else
+                {
+                    Npc giver = Level._npcs.FirstOrDefault(n => n.Id == gate.Value.Giver && n.Visible);
+                    return giver != null ? (giver.Bounds.Center.ToVector2(), giver.Def.Name) : null;
+                }
+            }
+
+            Panel lift = Level._panels.FirstOrDefault(p => p.Def.Kind == "transit");
+            if (lift == null)
+                return null;
+
+            string areas = AreasWithParts();
+            return (lift.Bounds.Center.ToVector2(), areas == null ? Loc.T("LIFT") : Loc.F("LIFT - JOBS IN {0}", areas));
+        }
+
+        // objective lines for Haven
+        private void AddHavenObjectives(List<(string, bool)> list)
+        {
+            var gate = LiftGate();
+
+            if (gate.HasValue)
+            {
+                QuestDef quest = QuestBook.Get(gate.Value.Quest);
+                bool started = _quests.Active.Any(a => a.Def.Id == gate.Value.Quest);
+                NpcDef giver = QuestBook.GetNpc(gate.Value.Giver);
+
+                if (!started)
+                    list.Add((Loc.F("Lift locked: talk to {0}", giver?.Name ?? gate.Value.Giver), false));
+                else
+                {
+                    var (def, state) = _quests.Active.First(a => a.Def.Id == gate.Value.Quest);
+                    QuestStep step = _quests.CurrentStep(def);
+                    list.Add((Loc.F("Lift locked: {0}", step != null ? _quests.StepText(def, step, state) : Loc.T(quest.Title)), false));
+                }
+            }
+            else
+            {
+                list.Add((Loc.F("Take the lift to {0}", Loc.T(LevelDatabase.Get(NextStoryArea()).Title)), false));
+            }
+
+            string areas = AreasWithParts();
+            if (areas != null)
+                list.Add((Loc.F("Job parts left in {0}", areas), false));
+
+            // who still has work going
+            int offers = 0;
+            foreach (Npc npc in Level._npcs)
+            {
+                if (npc.Visible && MarkFor(npc) == QuestMark.Offer && offers++ < 2)
+                    list.Add((Loc.F("{0} has a job for you", npc.Def.Name), false));
+            }
+        }
+
+        public enum QuestMark { None, Offer, Progress, Ready }
+
+        // marks only change when quests or flags do, so work them out a few times a second
+        private readonly Dictionary<Npc, QuestMark> _marks = new Dictionary<Npc, QuestMark>();
+        private float _markTimer;
+
+        private QuestMark MarkFor(Npc npc)
+        {
+            if (_markTimer <= 0f)
+            {
+                _marks.Clear();
+                _markTimer = 0.25f;
+            }
+
+            if (!_marks.TryGetValue(npc, out QuestMark mark))
+            {
+                mark = WorkOutMark(npc);
+                _marks[npc] = mark;
+            }
+
+            return mark;
+        }
+
+        // ! = has a job to give, ? = come back to hand in, faint ? = job still going
+        private QuestMark WorkOutMark(Npc npc)
+        {
+            foreach (var (def, state) in _quests.Active)
+            {
+                QuestStep step = _quests.CurrentStep(def);
+                if (step != null && step.Type == "talk" && step.Target == npc.Id)
+                    return QuestMark.Ready;
+            }
+
+            NpcDef def2 = QuestBook.GetNpc(npc.Id);
+            TalkRule rule = def2?.Talk.FirstOrDefault(r => QuestBook.Check(r.When, _save));
+
+            if (rule != null && rule.When.Any(c => c.StartsWith("quest:") && c.EndsWith(":none")))
+                return QuestMark.Offer;
+
+            if (_quests.Active.Any(a => a.Def.Giver == npc.Id))
+                return QuestMark.Progress;
+
+            return QuestMark.None;
+        }
+
+        private void DrawQuestMarks(SpriteBatch spriteBatch)
+        {
+            if (Level._npcs.Count == 0)
+                return;
+
+            float bob = (float)Math.Sin(Clock.Elapsed.TotalSeconds * 3.0) * 3f;
+
+            foreach (Npc npc in Level._npcs)
+            {
+                if (!npc.Visible)
+                    continue;
+
+                QuestMark mark = MarkFor(npc);
+                if (mark == QuestMark.None)
+                    continue;
+
+                Vector2 world = new Vector2(npc.Bounds.Center.X, npc.Bounds.Top - 18 + bob);
+                Vector2 at = WorldToScreen(world);
+                Color color = mark switch
+                {
+                    QuestMark.Offer => Theme.Warning,
+                    QuestMark.Ready => new Color(120, 255, 150),
+                    _ => Theme.TextMuted
+                };
+
+                string glyph = mark == QuestMark.Offer ? "!" : "?";
+                float glowSize = mark == QuestMark.Progress ? 0f : 34f + 4f * (float)Math.Sin(Clock.Elapsed.TotalSeconds * 5.0);
+
+                if (glowSize > 0)
+                    spriteBatch.Draw(Theme.Glow, at, null, color * 0.35f, 0f, new Vector2(Theme.Glow.Width / 2f), glowSize / Theme.Glow.Width, SpriteEffects.None, 0f);
+
+                Theme.Disc(spriteBatch, at, 11f, Theme.Background * 0.85f);
+                Ui.TextCentered(spriteBatch, Theme.Heading ?? Scenes.Font, glyph, at.X, at.Y - 12, color, Theme.HasHeadingFont ? 0.6f : 1.2f);
+            }
+        }
+
         private void DrawScrapCounter(SpriteBatch spriteBatch)
         {
-            // small card under the status panel
-            Rectangle card = new Rectangle(14, 124, 150, 30);
+            // small card under the status panel, as wide as the text in it
+            string scrap = Loc.F("SCRAP {0}", _scrapShown);
+            Rectangle card = new Rectangle(14, 128, Math.Max(150, 36 + (int)Ui.Measure(Theme.Mono, scrap).X + 14), 30);
             float pulse = _scrapPulse > 0 ? 1f + _scrapPulse * 2f : 1f;
 
             Theme.Panel(spriteBatch, card, Theme.Warning);
@@ -639,7 +952,7 @@ namespace TheLostRobotStory.Scenes
             spriteBatch.Draw(TextureManager.Pixel, icon, null, Theme.Warning, MathHelper.PiOver4, new Vector2(0.5f, 0.5f), 9f * pulse, SpriteEffects.None, 0f);
             spriteBatch.Draw(TextureManager.Pixel, icon, null, Theme.Background, MathHelper.PiOver4, new Vector2(0.5f, 0.5f), 3f, SpriteEffects.None, 0f);
 
-            Ui.Text(spriteBatch, Theme.Mono, $"SCRAP {_scrapShown}", new Vector2(card.X + 36, card.Y + 7), _scrapPulse > 0 ? Theme.Warning : Theme.Text);
+            Ui.Text(spriteBatch, Theme.Mono, scrap, new Vector2(card.X + 36, card.Y + 5), _scrapPulse > 0 ? Theme.Warning : Theme.Text);
 
             // scan recharge pip
             if (HasFlag("ability:scan"))
@@ -656,7 +969,7 @@ namespace TheLostRobotStory.Scenes
         private string HavenPrompt()
         {
             if (_gameManager.NearNpc != null)
-                return "[E] Talk to " + _gameManager.NearNpc.Def.Name;
+                return Loc.F("[E] Talk to {0}", _gameManager.NearNpc.Def.Name);
 
             Panel panel = _gameManager.NearPanel;
 
@@ -664,7 +977,7 @@ namespace TheLostRobotStory.Scenes
                 return null;
 
             if (panel.Done && !panel.Reusable)
-                return panel.Def.Label + " - done";
+                return Loc.F("{0} - done", Loc.T(panel.Def.Label));
 
             if (!QuestBook.Check(panel.Def.Requires, _save))
                 return string.IsNullOrEmpty(panel.Def.LockedText) ? "LOCKED" : panel.Def.LockedText;
@@ -680,7 +993,7 @@ namespace TheLostRobotStory.Scenes
                 _ => "Use"
             };
 
-            return "[E] " + label;
+            return "[E] " + Loc.T(label);
         }
     }
 }

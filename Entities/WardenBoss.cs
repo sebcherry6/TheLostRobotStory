@@ -55,6 +55,7 @@ namespace TheLostRobotStory.Entities
             }
 
             float dx = player.Center.X - Center.X;
+            _solids = solids;
 
             switch (_mode)
             {
@@ -64,7 +65,8 @@ namespace TheLostRobotStory.Entities
 
                     _moving = Math.Abs(dx) > 36;
 
-                    if (_moving)
+                    // it stops at the edge of a pool rather than walking in, but still follows down stairs
+                    if (_moving && (!_grounded || !PoolAhead(_direction)))
                         MoveHorizontal(solids, _direction * StalkSpeed * dt);
 
                     FallAndCollide(solids, dt);
@@ -91,10 +93,11 @@ namespace TheLostRobotStory.Entities
                 case Mode.Charge:
                     _modeTimer -= dt;
 
-                    bool hitWall = MoveHorizontal(solids, _direction * 390f * dt);
+                    bool edge = _grounded && PoolAhead(_direction);
+                    bool hitWall = !edge && MoveHorizontal(solids, _direction * 390f * dt);
                     FallAndCollide(solids, dt);
 
-                    if (hitWall || _modeTimer <= 0)
+                    if (hitWall || edge || _modeTimer <= 0)
                     {
                         ContactDamage = 1;
                         Recover(hitWall ? 1.0f : 0.35f);
@@ -170,10 +173,30 @@ namespace TheLostRobotStory.Entities
                 default:
                     _mode = Mode.Pounce;
                     velocity.Y = -720f;
-                    velocity.X = MathHelper.Clamp(dx * 1.2f, -350f, 350f);
+                    velocity.X = SafePounce(MathHelper.Clamp(dx * 1.2f, -350f, 350f));
                     _grounded = false;
                     break;
             }
+        }
+
+        // shortens the pounce until it lands on floor instead of in the molten metal
+        private List<Rectangle> _solids;
+
+        private float SafePounce(float vx)
+        {
+            if (_solids == null)
+                return vx;
+
+            float airTime = 2f * 720f / Gravity;
+
+            foreach (float k in new[] { 1f, 0.7f, 0.45f, 0.2f, 0f })
+            {
+                float x = Center.X + vx * k * airTime;
+                if (!PoolAt(x - size.X * 0.5f) && !PoolAt(x + size.X * 0.5f))
+                    return vx * k;
+            }
+
+            return 0f;
         }
 
         private void Recover(float time)

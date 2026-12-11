@@ -259,7 +259,7 @@
       "id": "generators",
       "title": "Steady Lights",
       "giver": "sprocket",
-      "description": "Haven's two generators are drifting. Recalibrate them and the old storage room gets power again.",
+      "description": "Haven's two generators are drifting. The lift runs off them, and so does the old storage room.",
       "steps": [
         {
           "type": "count",

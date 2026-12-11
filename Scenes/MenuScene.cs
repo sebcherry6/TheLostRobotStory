@@ -109,6 +109,22 @@ namespace TheLostRobotStory.Scenes
 
         protected virtual void DrawExtra(SpriteBatch spriteBatch) { }
 
+        // widest menu row as drawn, so panels behind the menu can grow with the language
+        protected float ItemsWidth()
+        {
+            SpriteFont font = Scenes.Font;
+            float itemScale = font == Theme.Mono || !Theme.HasHeadingFont ? 1.25f : 1f;
+            float widest = 0f;
+
+            foreach (var item in Items)
+            {
+                string label = item.Label();
+                widest = Math.Max(widest, Ui.Measure(font, label, Ui.Fit(font, label, Scenes.ScreenWidth - 200f, itemScale)).X);
+            }
+
+            return widest;
+        }
+
         public override void Draw(SpriteBatch spriteBatch)
         {
             SpriteFont font = Scenes.Font;
@@ -129,7 +145,7 @@ namespace TheLostRobotStory.Scenes
 
                 string title = Ui.Wrap(headingFont, Title, maxWidth, scale);
                 Ui.TextCentered(spriteBatch, headingFont, title, centerX, y, Theme.Text, scale);
-                y += headingFont.MeasureString(title).Y * scale + 12;
+                y += headingFont.MeasureString(Ui.Safe(Loc.T(title))).Y * scale + 12;
 
                 Theme.Divider(spriteBatch, centerX, y - 4, 220, Theme.Accent);
                 y += 8;
@@ -147,7 +163,10 @@ namespace TheLostRobotStory.Scenes
                 bool enabled = IsEnabled(Items[i]);
 
                 string label = Items[i].Label();
-                Vector2 size = font.MeasureString(Ui.Safe(label)) * itemScale;
+
+                // long rows (workbench, translations) shrink to fit instead of running off the screen
+                float rowScale = Ui.Fit(font, label, Scenes.ScreenWidth - 200f, itemScale);
+                Vector2 size = Ui.Measure(font, label, rowScale);
                 float rowY = itemY + i * 34;
 
                 if (selected)
@@ -158,8 +177,8 @@ namespace TheLostRobotStory.Scenes
 
                     Theme.Highlight(spriteBatch, row, Theme.Accent, pulse);
 
-                    Ui.Text(spriteBatch, font, "<", new Vector2(row.X + 12, rowY), Theme.AccentLight * pulse, itemScale);
-                    Ui.Text(spriteBatch, font, ">", new Vector2(row.Right - 12 - font.MeasureString(">").X * itemScale, rowY), Theme.AccentLight * pulse, itemScale);
+                    Ui.Text(spriteBatch, font, "<", new Vector2(row.X + 12, rowY), Theme.AccentLight * pulse, rowScale);
+                    Ui.Text(spriteBatch, font, ">", new Vector2(row.Right - 12 - font.MeasureString(">").X * rowScale, rowY), Theme.AccentLight * pulse, rowScale);
                 }
 
                 Color color =
@@ -167,7 +186,7 @@ namespace TheLostRobotStory.Scenes
                     selected ? Theme.Text :
                     Theme.TextDim;
 
-                Ui.TextCentered(spriteBatch, font, label, centerX, rowY, color, itemScale);
+                Ui.TextCentered(spriteBatch, font, label, centerX, rowY, color, rowScale);
             }
 
             DrawExtra(spriteBatch);
@@ -210,10 +229,11 @@ namespace TheLostRobotStory.Scenes
             if (_existingSave == null)
                 return "Continue";
 
-            string sector = _existingSave.CurrentLevel.Replace("level", "Area ").Replace(".txt", "");
+            string id = _existingSave.CurrentLevel.Replace(".txt", "");
+            string sector = id.StartsWith("level") ? Loc.F("Area {0}", id.Substring(5)) : Loc.T(id == "haven" ? "Haven" : id);
             int minutes = (int)(_existingSave.PlayTimeSeconds / 60);
 
-            return $"Continue  ({sector}, {minutes} min)";
+            return Loc.F("Continue  ({0}, {1} min)", sector, minutes);
         }
 
         private void Continue()
@@ -245,8 +265,10 @@ namespace TheLostRobotStory.Scenes
 
             SaveData save = SaveData.NewGame();
 
+            // the opening pages, each over its own picture
             Scenes.ClearAndPush(new StoryScene(
                 StoryData.Instance.Intro,
+                new[] { "Chapter/chapter_intro_station", "Chapter/chapter_intro_core", "Chapter/chapter_intro_hidden" },
                 manager => manager.ClearAndPush(new GameplayScene(Slot, save))));
         }
 
@@ -280,7 +302,8 @@ namespace TheLostRobotStory.Scenes
             Ui.Rect(spriteBatch, Scenes.Screen, Theme.Background * 0.25f);
             Ui.Rect(spriteBatch, new Rectangle(0, 0, w, (int)(h * 0.34f)), Theme.Background * 0.55f);
 
-            Rectangle panel = new Rectangle(w / 2 - 240, (int)(h * 0.45f) - 22, 480, Items.Count * 34 + 38);
+            int panelWidth = (int)MathHelper.Clamp(ItemsWidth() + 110f, 480f, w - 80f);
+            Rectangle panel = new Rectangle(w / 2 - panelWidth / 2, (int)(h * 0.45f) - 22, panelWidth, Items.Count * 34 + 38);
             Theme.Panel(spriteBatch, panel, Theme.Accent, 0.88f);
         }
 
@@ -402,7 +425,7 @@ namespace TheLostRobotStory.Scenes
             if (total >= 1f)
                 return;
 
-            Ui.Text(spriteBatch, Theme.Mono, $"PRECALCULATING MATERIALS {(int)(total * 100)}%", new Vector2(24, h - 34), Theme.TextMuted);
+            Ui.Text(spriteBatch, Theme.Mono, Loc.F("PRECALCULATING MATERIALS {0}%", (int)(total * 100)), new Vector2(24, h - 34), Theme.TextMuted);
         }
 
         private void DrawMenuScene(SpriteBatch spriteBatch, int w, int h)
@@ -541,7 +564,7 @@ namespace TheLostRobotStory.Scenes
 
             if (endings > 0)
             {
-                Ui.Text(spriteBatch, Theme.Mono, $"EPILOGUES SEEN {endings}",
+                Ui.Text(spriteBatch, Theme.Mono, Loc.F("EPILOGUES SEEN {0}", endings),
                     new Vector2(20, h - 30), Theme.TextDim);
             }
         }
@@ -609,29 +632,34 @@ namespace TheLostRobotStory.Scenes
             Subtitle = "left / right to change";
 
             AddDynamic(
-                () => $"Music volume: {(int)Math.Round(Settings.MusicVolume * 100)}%",
+                () => Loc.F("Language: {0}", Loc.NameOf(Settings.Language)),
+                () => Settings.Language = Loc.Next(Settings.Language),
+                dir => Settings.Language = dir < 0 ? PreviousLanguage(Settings.Language) : Loc.Next(Settings.Language));
+
+            AddDynamic(
+                () => Loc.F("Music volume: {0}%", (int)Math.Round(Settings.MusicVolume * 100)),
                 null,
                 dir => Settings.MusicVolume = Math.Clamp(Settings.MusicVolume + dir * 0.1f, 0f, 1f));
 
             AddDynamic(
-                () => $"Sound volume: {(int)Math.Round(Settings.SfxVolume * 100)}%",
+                () => Loc.F("Sound volume: {0}%", (int)Math.Round(Settings.SfxVolume * 100)),
                 null,
                 dir => Settings.SfxVolume = Math.Clamp(Settings.SfxVolume + dir * 0.1f, 0f, 1f));
 
             AddDynamic(
-                () => "Fullscreen: " + (Settings.Fullscreen ? "On" : "Off"),
+                () => Loc.F("Fullscreen: {0}", Loc.T(Settings.Fullscreen ? "On" : "Off")),
                 () => Settings.Fullscreen = !Settings.Fullscreen,
                 dir => Settings.Fullscreen = !Settings.Fullscreen);
             AddDynamic(
-                () => "Window size: " + Settings.WindowSize,
+                () => Loc.F("Window size: {0}", Settings.WindowSize),
                 () => Settings.WindowSize = NextWindowSize(Settings.WindowSize, 1),
                 dir => Settings.WindowSize = NextWindowSize(Settings.WindowSize, dir));
             AddDynamic(
-                () => "Graphics: " + Settings.Graphics,
+                () => Loc.F("Graphics: {0}", Loc.T(Settings.Graphics)),
                 () => Settings.Graphics = NextGraphics(Settings.Graphics, 1),
                 dir => Settings.Graphics = NextGraphics(Settings.Graphics, dir));
             AddDynamic(
-                () => "Screen effects: " + (Settings.ScreenEffects ? "On" : "Off"),
+                () => Loc.F("Screen effects: {0}", Loc.T(Settings.ScreenEffects ? "On" : "Off")),
                 () => Settings.ScreenEffects = !Settings.ScreenEffects,
                 dir => Settings.ScreenEffects = !Settings.ScreenEffects);
 
@@ -649,6 +677,15 @@ namespace TheLostRobotStory.Scenes
         protected override void OnBack() => Close();
 
         private static readonly string[] GraphicsLevels = { "Classic", "Low", "Medium", "High" };
+
+        private static string PreviousLanguage(string code)
+        {
+            string previous = code;
+            // walking forward round the list lands on the one before
+            for (int i = 0; i < Loc.Languages.Length - 1; i++)
+                previous = Loc.Next(previous);
+            return previous;
+        }
 
         private static string NextWindowSize(string current, int direction)
         {

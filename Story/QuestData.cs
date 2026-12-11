@@ -360,13 +360,13 @@ namespace TheLostRobotStory.Story
             switch (step.Type)
             {
                 case "collect":
-                    return $"{step.Text} ({Math.Min(_save.CountItemType(step.Target), step.Count)}/{step.Count})";
+                    return $"{Loc.T(step.Text)} ({Math.Min(_save.CountItemType(step.Target), step.Count)}/{step.Count})";
 
                 case "count":
-                    return step.Count > 1 ? $"{step.Text} ({state.Count}/{step.Count})" : step.Text;
+                    return step.Count > 1 ? $"{Loc.T(step.Text)} ({state.Count}/{step.Count})" : Loc.T(step.Text);
 
                 default:
-                    return step.Text;
+                    return Loc.T(step.Text);
             }
         }
     }

@@ -168,7 +168,8 @@ namespace TheLostRobotStory.Entities
 
 
 
-        private bool _standingOnPlatform;
+        // the moving platform we were stood on last frame, if any
+        private MovingPlatform _riding;
 
 
 
@@ -312,12 +313,6 @@ namespace TheLostRobotStory.Entities
             float dt =
                 (float)
                 gameTime.ElapsedGameTime.TotalSeconds;
-
-
-
-
-            _standingOnPlatform =
-                false;
 
 
 
@@ -1075,80 +1070,85 @@ namespace TheLostRobotStory.Entities
         // =====================================================
 
         public void ApplyPlatformCollision(
-            List<MovingPlatform> platforms)
+            List<MovingPlatform> platforms,
+            float dt)
         {
-
+            float feet = position.Y + size.Y;
+            float lastFeet = feet - velocity.Y * dt;
 
             foreach (MovingPlatform platform in platforms)
             {
-
-
-                if (!Bounds.Intersects(
-                    platform.Bounds))
+                if (!platform.CanStand)
                     continue;
 
+                Rectangle top = platform.Bounds;
 
+                if (position.X + size.X <= top.Left || position.X >= top.Right)
+                    continue;
 
+                // a platform going up has already moved this frame, so allow for that when checking
+                // whether our feet were above it
+                float allowance = 6f + Math.Max(0, -platform.Step.Y);
 
+                if (velocity.Y < 0 || feet < top.Top - 1 || lastFeet > top.Top + allowance)
+                    continue;
 
-                Rectangle overlap =
-                    Rectangle.Intersect(
-                        Bounds,
-                        platform.Bounds);
+                position.Y = top.Top - size.Y;
+                velocity.Y = 0;
+                _grounded = true;
+                _doubleJumpUsed = false;
+                _riding = platform;
 
-
-
-
-
-                if (overlap.Height <
-                   overlap.Width
-                   &&
-                   velocity.Y >= 0
-                   &&
-                   position.Y <
-                   platform.Bounds.Top)
-                {
-
-
-                    position.Y =
-                        platform.Bounds.Top -
-                        size.Y;
-
-
-
-                    velocity.Y =
-                        0;
-
-
-
-                    _grounded =
-                        true;
-
-
-
-                    _doubleJumpUsed =
-                        false;
-
-
-
-                    _standingOnPlatform =
-                        true;
-
-                    platform.NotifyStoodOn();
-
-
-
-                    position +=
-                        platform.Velocity;
-
-
-
-                    break;
-
-                }
-
+                platform.NotifyStoodOn();
+                return;
             }
 
+            _riding = null;
+        }
+
+        // runs right after the platforms move and before the player does, so we get carried
+        // along with the platform first and then walk/jump from there. Doing it the other way round
+        // made R-01 sink in, pop up and flicker between standing and falling.
+        public void RideMovingPlatform(List<Rectangle> solids)
+        {
+            MovingPlatform platform = _riding;
+
+            if (platform == null)
+                return;
+
+            if (!platform.CanStand || platform.Bounds.IsEmpty)
+            {
+                _riding = null;
+                return;
+            }
+
+            Rectangle was = platform.Bounds;
+            was.Offset(-platform.Step.X, -platform.Step.Y);
+
+            bool onTop = position.X + size.X > was.Left && position.X < was.Right &&
+                         Math.Abs(position.Y + size.Y - was.Top) <= 2f;
+
+            if (!onTop)
+            {
+                _riding = null;
+                return;
+            }
+
+            float oldX = position.X;
+            position.X += platform.Step.X;
+
+            // don't let the platform shove us into a wall, just let it slide out from under us
+            foreach (Rectangle solid in solids)
+            {
+                if (Bounds.Intersects(solid))
+                {
+                    position.X = oldX;
+                    break;
+                }
+            }
+
+            position.Y = platform.Bounds.Top - size.Y;
+            _grounded = true;
         }
 
 
@@ -1351,6 +1351,7 @@ namespace TheLostRobotStory.Entities
 
         public void RespawnAtCheckpoint()
         {
+            _riding = null;
             _dashTimer = 0;
             _dashCooldownTimer = 0;
 

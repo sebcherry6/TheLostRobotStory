@@ -22,6 +22,13 @@ namespace TheLostRobotStory.World
         public Vector2 Velocity { get; private set; }
         public bool IsMoving { get; private set; }
 
+        // how far the drawn platform moved this frame in whole pixels.
+        // the rider is moved by this so it stays locked to the sprite instead of drifting a pixel either way
+        public Point Step { get; private set; }
+
+        // a crumbling platform can't be stood on once it starts falling
+        public bool CanStand => !Crumbles || _crumble == CrumbleState.Solid || _crumble == CrumbleState.Shaking;
+
         public Rectangle Bounds;
         private readonly int _width;
         private readonly int _height;
@@ -70,6 +77,7 @@ namespace TheLostRobotStory.World
             _time += dt;
 
             Vector2 oldPosition = Position;
+            Point oldLocation = Bounds.Location;
 
             if (Crumbles)
                 UpdateCrumble(dt);
@@ -81,6 +89,8 @@ namespace TheLostRobotStory.World
             Bounds = _crumble == CrumbleState.Gone
                 ? Rectangle.Empty
                 : new Rectangle((int)Position.X, (int)Position.Y, _width, _height);
+
+            Step = Bounds.IsEmpty ? Point.Zero : Bounds.Location - oldLocation;
         }
 
         private void UpdateMovement(float dt)

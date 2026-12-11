@@ -41,11 +41,13 @@ namespace TheLostRobotStory
                 0f);
         }
 
+        // every string drawn goes through Loc.T, so whole sentences from the JSON files and the
+        // menus get translated without each call site having to remember
         public static void Text(SpriteBatch spriteBatch, SpriteFont font, string text, Vector2 position, Color color, float scale = 1f)
         {
             spriteBatch.DrawString(
                 font,
-                Safe(text),
+                Safe(Loc.T(text)),
                 new Vector2((int)position.X, (int)position.Y),
                 color,
                 0f,
@@ -57,7 +59,7 @@ namespace TheLostRobotStory
 
         public static void TextCentered(SpriteBatch spriteBatch, SpriteFont font, string text, float centerX, float y, Color color, float scale = 1f)
         {
-            text = Safe(text);
+            text = Safe(Loc.T(text));
 
             // centre every line separately
             string[] lines = text.Split('\n');
@@ -77,12 +79,24 @@ namespace TheLostRobotStory
             }
         }
 
-        // UIFont only contains ASCII 32-126. Any other character makes
-        // DrawString/MeasureString throw, so everything is filtered here.
+        // The fonts hold ASCII, Latin-1 and Latin Extended-A (enough for Polish, German, French
+        // and Spanish). Any other character makes DrawString/MeasureString throw, so it's swapped
+        // here. Most strings are already fine and come back as they are, without allocating.
+        private static bool Drawable(char c) => (c >= 32 && c <= 126) || (c >= 160 && c <= 383) || c == '\n';
+
         public static string Safe(string text)
         {
             if (string.IsNullOrEmpty(text))
                 return "";
+
+            bool clean = true;
+            foreach (char c in text)
+            {
+                if (!Drawable(c)) { clean = false; break; }
+            }
+
+            if (clean)
+                return text;
 
             StringBuilder sb = new(text.Length);
 
@@ -109,7 +123,7 @@ namespace TheLostRobotStory
                         sb.Append("...");
                         break;
                     default:
-                        sb.Append(c >= 32 && c <= 126 ? c : '?');
+                        sb.Append(Drawable(c) ? c : '?');
                         break;
                 }
             }
@@ -117,11 +131,42 @@ namespace TheLostRobotStory
             return sb.ToString();
         }
 
+        // size of a string as it will actually be drawn (translated and cleaned up)
+        public static Vector2 Measure(SpriteFont font, string text, float scale = 1f) =>
+            string.IsNullOrEmpty(text) ? Vector2.Zero : font.MeasureString(Safe(Loc.T(text))) * scale;
+
+        // scale that keeps a single line inside maxWidth (never bigger than the one asked for)
+        public static float Fit(SpriteFont font, string text, float maxWidth, float scale = 1f)
+        {
+            float width = Measure(font, text, scale).X;
+            return width > maxWidth && width > 0f ? scale * maxWidth / width : scale;
+        }
+
+        // Wrap() for text drawn every frame: remembers recent results so nothing is re-measured
+        private static readonly System.Collections.Generic.Dictionary<(SpriteFont, string, int, string), string> _wrapCache = new();
+
+        public static string WrapCached(SpriteFont font, string text, float maxWidth)
+        {
+            if (string.IsNullOrEmpty(text))
+                return "";
+
+            var key = (font, text, (int)maxWidth, Loc.Current);
+            if (_wrapCache.TryGetValue(key, out string wrapped))
+                return wrapped;
+
+            if (_wrapCache.Count > 256)
+                _wrapCache.Clear();
+
+            wrapped = Wrap(font, text, maxWidth);
+            _wrapCache[key] = wrapped;
+            return wrapped;
+        }
+
         // Word wrap that keeps the string length identical (spaces become
         // newlines), so a typewriter effect can Substring() the result safely.
         public static string Wrap(SpriteFont font, string text, float maxWidth, float scale = 1f)
         {
-            text = Safe(text);
+            text = Safe(Loc.T(text));
 
             char[] chars = text.ToCharArray();
             int lineStart = 0;

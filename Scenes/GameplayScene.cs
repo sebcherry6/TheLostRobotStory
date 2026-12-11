@@ -118,6 +118,7 @@ namespace TheLostRobotStory.Scenes
 
             _gameManager = new GameManager(_particles, _projectiles);
             _gameManager.EnemyKilled += OnEnemyKilled;
+            _gameManager.EnemyHit += OnEnemyHit;
             _gameManager.HealthUpgradeCollected += OnHealthUpgradeCollected;
             _gameManager.FragmentCollected += OnFragmentCollected;
             _gameManager.SwitchActivated += OnSwitchActivated;
@@ -137,6 +138,7 @@ namespace TheLostRobotStory.Scenes
             {
                 _particles.SpawnDust(feet, 10, DustColor);
                 AudioManager.Play("land", 0.5f);
+                _camera.Kick(new Vector2(0, 3f));
             };
 
             for (int i = 0; i < _motes.Length; i++)
@@ -155,6 +157,7 @@ namespace TheLostRobotStory.Scenes
             Checkpoint.CheckpointActivated += OnCheckpointActivated;
 
             InitHaven();
+            InitHints();
 
             _lastEvolution = Player.EvolutionStage;
 
@@ -175,6 +178,12 @@ namespace TheLostRobotStory.Scenes
         {
             _camera.SetWorldBounds(new Rectangle(0, 0, Level.WidthInPixels, Level.HeightInPixels));
             _camera.Reset(PlayerCenter);
+            _startX = PlayerCenter.X;
+            _levelTime = 0f;
+            _waypointsAt = -1;
+            _markTimer = 0f;
+            _partsTimer = 0f;
+            _jobMarkers.Clear();
 
             foreach (Terminal terminal in Level._terminals)
                 terminal.IsRead = _save.ReadLogs.Contains(terminal.LogId);
@@ -204,7 +213,7 @@ namespace TheLostRobotStory.Scenes
             {
                 _save.SeenStoryEvents.Add(chapterId);
                 _titleTimer = 0f;
-                Scenes.Push(new ChapterCardScene(Info.Chapter, Info.ChapterTitle, Info.Title, Info.Goal));
+                Scenes.Push(new ChapterCardScene(Loc.T(Info.Chapter), Loc.T(Info.ChapterTitle), Loc.T(Info.Title), Loc.T(Info.Goal), "Chapter/chapter_ch_" + LevelId));
             }
 
             TriggerStory(StartEventId());
@@ -341,9 +350,14 @@ namespace TheLostRobotStory.Scenes
                     {
                         _cinematic = false;
                         _focus = null;
+                        _speaker = null;
                         onDone?.Invoke();
                     },
-                    line => RunAction(line.Action),
+                    line =>
+                    {
+                        _speaker = line.Speaker;
+                        RunAction(line.Action);
+                    },
                     TickCinematic,
                     choice => RunAction(choice.Action)));
                 return;
@@ -382,6 +396,9 @@ namespace TheLostRobotStory.Scenes
                 UpdateTerminals(input, dt);
                 UpdateM4Interaction(input);
                 UpdateHaven(input, dt);
+                UpdateHints(input, dt);
+                _markTimer -= dt;
+                _partsTimer -= dt;
                 UpdateAmbush();
                 UpdateEscapeTimer(dt);
                 CheckKillPlane();
@@ -409,16 +426,77 @@ namespace TheLostRobotStory.Scenes
 
             _letterbox = Math.Max(0f, _letterbox - dt * 3f);
 
-            // look a little ahead of where R-01 is heading
-            float lead = Player.FacingDirection * (Math.Abs(Player.velocity.X) > 20f ? 80f : 40f);
-            _lookAhead = MathHelper.Lerp(_lookAhead, lead, Math.Min(1f, 2.2f * dt));
-
-            _camera.Follow(PlayerCenter + new Vector2(_lookAhead, -24f), gameTime);
+            UpdateCameraTarget(dt, gameTime);
             UpdateMotes(dt);
             Sprites.Update(dt);
             _particles.Update(gameTime);
             UpdateFx(dt);
             UpdateShake(dt);
+        }
+
+        // =====================================================
+        // CAMERA: look-ahead, falling look-down, zoom for the moment
+        // =====================================================
+
+        private float _lookDown;
+
+        private Vector2? SpeakerPosition(string speaker)
+        {
+            if (string.IsNullOrEmpty(speaker) || Level == null)
+                return null;
+
+            if (speaker == "R-01")
+                return PlayerCenter;
+
+            if (speaker == "M-4" && Level.M4 != null)
+                return Level.M4.Bounds.Center.ToVector2();
+
+            foreach (Npc npc in Level._npcs)
+            {
+                if (npc.Visible && (string.Equals(npc.Def.Name, speaker, StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(npc.Id, speaker, StringComparison.OrdinalIgnoreCase)))
+                    return npc.Bounds.Center.ToVector2();
+            }
+
+            foreach (Enemy enemy in Level._enemies)
+            {
+                if (enemy is Boss boss && !boss.Despawned && boss.Name == speaker)
+                    return boss.Center;
+            }
+
+            return null;
+        }
+
+        private void UpdateCameraTarget(float dt, GameTime gameTime)
+        {
+            // look ahead where R-01 is heading, further the faster it goes
+            float speed = Math.Abs(Player.velocity.X);
+            float lead = Player.FacingDirection * MathHelper.Lerp(40f, 130f, MathHelper.Clamp(speed / 450f, 0f, 1f));
+            _lookAhead = MathHelper.Lerp(_lookAhead, lead, Math.Min(1f, 2.6f * dt));
+
+            // falling fast: show more of what's below
+            float down = Player.velocity.Y > 420f ? 90f : 0f;
+            _lookDown = MathHelper.Lerp(_lookDown, down, Math.Min(1f, 3f * dt));
+
+            // zoom: out a little for speed and swinging, wider for boss arenas, closer for story moments
+            float zoom = 1f;
+
+            if (Player.IsDashing || speed > 380f) zoom = 0.94f;
+            if (Player.TetherAnchor.HasValue) zoom = 0.92f;
+
+            foreach (Enemy enemy in Level._enemies)
+            {
+                if (enemy is Boss boss && boss.Activated && !boss.IsDead && !boss.Despawned && boss.Arena != Rectangle.Empty)
+                {
+                    float fit = Scenes.ScreenWidth / (float)(boss.Arena.Width + 160);
+                    zoom = Math.Min(zoom, MathHelper.Clamp(fit, 0.8f, 0.95f));
+                }
+            }
+
+            if (_cinematic || _focus.HasValue) zoom = 1.08f;
+
+            _camera.TargetZoom = zoom;
+            _camera.Follow(PlayerCenter + new Vector2(_lookAhead, -24f + _lookDown), gameTime);
         }
 
         private void UpdateTimers(float dt)
@@ -538,6 +616,9 @@ namespace TheLostRobotStory.Scenes
             _dialogueQueue.Enqueue((lines, onDone, cinematic));
         }
 
+        // who is talking right now, so the camera can move in on them
+        private string _speaker;
+
         // runs while a story dialogue is open (the world itself is paused)
         private void TickCinematic(float dt)
         {
@@ -545,7 +626,29 @@ namespace TheLostRobotStory.Scenes
                 _letterbox = Math.Min(1f, _letterbox + dt * 3f);
 
             if (_focus.HasValue)
-                _camera.Focus(_focus.Value, dt, 2.5f);
+            {
+                _camera.Frame(_focus.Value, 1.08f, dt);
+            }
+            else
+            {
+                Vector2? who = SpeakerPosition(_speaker);
+
+                if (who.HasValue)
+                {
+                    // lean towards the speaker but keep R-01 in shot when it's someone else
+                    Vector2 player = PlayerCenter;
+                    float gap = Math.Abs(who.Value.X - player.X);
+                    Vector2 target = gap < 4f ? player : Vector2.Lerp(player, who.Value, 0.65f);
+                    float zoom = MathHelper.Clamp(Scenes.ScreenWidth * 0.75f / (gap + 260f), 1.05f, 1.3f);
+
+                    _camera.Frame(target + new Vector2(0, -20f), zoom, dt);
+                }
+                else
+                {
+                    // system messages, terminals and so on: just ease in a little
+                    _camera.Frame(PlayerCenter + new Vector2(0, -20f), 1.08f, dt);
+                }
+            }
 
             UpdateShake(dt);
         }
@@ -872,34 +975,34 @@ namespace TheLostRobotStory.Scenes
             LevelRequirements r = Info.Requires;
 
             if (_ambush.Count > 0)
-                list.Add(($"Survive the lockdown: {_ambush.Count} left", false));
+                list.Add((Loc.F("Survive the lockdown: {0} left", _ambush.Count), false));
 
             if (r.MeetM4)
                 list.Add(("Find whoever is hiding down here", HasFlag("m4_met")));
 
             if (r.Switches && Level.SwitchesTotal > 0)
-                list.Add(($"{Info.SwitchLabel} {Level.SwitchesOn}/{Level.SwitchesTotal}", Level.SwitchesOn == Level.SwitchesTotal));
+                list.Add(($"{Loc.T(Info.SwitchLabel)} {Level.SwitchesOn}/{Level.SwitchesTotal}", Level.SwitchesOn == Level.SwitchesTotal));
 
             if (r.Fragments > 0)
-                list.Add(($"Research data {Math.Min(Level.FragmentsCollected, r.Fragments)}/{r.Fragments}", Level.FragmentsCollected >= r.Fragments));
+                list.Add((Loc.F("Research data {0}/{1}", Math.Min(Level.FragmentsCollected, r.Fragments), r.Fragments), Level.FragmentsCollected >= r.Fragments));
 
             if (r.Relays)
-                list.Add(($"{Info.RelayLabel} {Level.RelaysDestroyed}/{Level.RelaysTotal}", Level.RelaysRemaining == 0));
+                list.Add(($"{Loc.T(Info.RelayLabel)} {Level.RelaysDestroyed}/{Level.RelaysTotal}", Level.RelaysRemaining == 0));
 
             if (r.Enemies)
-                list.Add(($"Security units left: {Level.EnemiesRemaining}", Level.EnemiesRemaining == 0));
+                list.Add((Loc.F("Security units left: {0}", Level.EnemiesRemaining), Level.EnemiesRemaining == 0));
 
             if (r.Crystals)
-                list.Add(($"Energy cells left: {Level.CollectiblesRemaining}", Level.CollectiblesRemaining == 0));
+                list.Add((Loc.F("Energy cells left: {0}", Level.CollectiblesRemaining), Level.CollectiblesRemaining == 0));
 
             if (r.Boss)
-                list.Add(($"Defeat {BossDisplayName}", Level.BossDefeated));
+                list.Add((Loc.F("Defeat {0}", BossDisplayName), Level.BossDefeated));
 
             foreach (string type in r.Items)
             {
                 int total = Level._items.Count(i => i.Type == type), found = Level._items.Count(i => i.Type == type && i.Collected);
                 if (total > 0)
-                    list.Add(($"Recover {ItemName(type)} {found}/{total}", found == total));
+                    list.Add((Loc.F("Recover {0} {1}/{2}", Loc.T(ItemName(type)), found, total), found == total));
             }
 
             if (HasFlag("m4_captured") && !HasFlag("m4_rescued") && Level.CagePosition.HasValue)
@@ -907,6 +1010,11 @@ namespace TheLostRobotStory.Scenes
 
             if (Level._doors.Count > 0)
                 list.Add((_gameManager.ExitOpen ? "Reach the exit" : "Exit sealed", false));
+
+            if (Info.Id == "haven")
+                AddHavenObjectives(list);
+            else if (_quests != null && PartsByArea().TryGetValue(Info.Id, out int parts) && parts > 0)
+                list.Add((Loc.F("Job parts in this area: {0}", parts), false));
 
             var job = TrackedObjective();
 
@@ -939,7 +1047,7 @@ namespace TheLostRobotStory.Scenes
 
             if (_lastObjectiveKey != null && key != _lastObjectiveKey && !_isTransitioning)
             {
-                _bannerText = "NEW OBJECTIVE: " + current;
+                _bannerText = Loc.F("NEW OBJECTIVE: {0}", current);
                 _bannerTimer = 3.5f;
                 AudioManager.Play("terminal", 0.5f);
             }
@@ -957,8 +1065,8 @@ namespace TheLostRobotStory.Scenes
             foreach (var (text, done) in BuildObjectives())
                 lines.Add((done ? "[x] " : "[ ] ") + text);
 
-            lines.Add($"Logs read: {_save.ReadLogs.Count}/{StoryData.Instance.Logs.Count}   " +
-                      $"Research data: {CollectedFragments}/{LevelDatabase.TotalFragments}");
+            lines.Add(Loc.F("Logs read: {0}/{1}   ", _save.ReadLogs.Count, StoryData.Instance.Logs.Count) +
+                      Loc.F("Research data: {0}/{1}", CollectedFragments, LevelDatabase.TotalFragments));
 
             return string.Join("\n", lines);
         }
@@ -1024,7 +1132,7 @@ namespace TheLostRobotStory.Scenes
             SaveSystem.SaveSettings(settings);
 
             Add(StoryData.Instance.GetEnding("final"), "final");
-            Add(new[] { $"MACHINES R-01 WOKE ALONG THE WAY: {_save.MachinesFreed}\nMACHINES FREE NOW: ALL OF THEM." }, "final");
+            Add(new[] { Loc.F("MACHINES R-01 WOKE ALONG THE WAY: {0}\nMACHINES FREE NOW: ALL OF THEM.", _save.MachinesFreed) }, "final");
             Add(StoryData.Instance.Credits, "final");
 
             Scenes.ClearAndPush(new StoryScene(
@@ -1086,6 +1194,7 @@ namespace TheLostRobotStory.Scenes
         private void OnEnemyKilled(Enemy enemy)
         {
             SpawnDebris(enemy);
+            _camera.Punch(0.02f);
 
             if (!(enemy is Boss) && enemy.Type != EnemyType.Relay)
             {
@@ -1109,7 +1218,7 @@ namespace TheLostRobotStory.Scenes
                 }
                 else
                 {
-                    ShowMessage($"RELAY DESTROYED {Level.RelaysDestroyed}/{Level.RelaysTotal} - SECURITY INBOUND", 2.5f);
+                    ShowMessage(Loc.F("RELAY DESTROYED {0}/{1} - SECURITY INBOUND", Level.RelaysDestroyed, Level.RelaysTotal), 2.5f);
                 }
 
                 SaveGame();
@@ -1136,7 +1245,7 @@ namespace TheLostRobotStory.Scenes
             Remember(fragment.Key);
             AudioManager.Play("fragment");
 
-            ShowMessage($"RESEARCH DATA FRAGMENT RECOVERED ({CollectedFragments}/{LevelDatabase.TotalFragments})", 2.5f);
+            ShowMessage(Loc.F("RESEARCH DATA FRAGMENT RECOVERED ({0}/{1})", CollectedFragments, LevelDatabase.TotalFragments), 2.5f);
 
             // "frag:level3:0" -> story event "level3_frag0"
             string[] parts = fragment.Key.Split(':');
@@ -1151,7 +1260,7 @@ namespace TheLostRobotStory.Scenes
         {
             Remember(powerSwitch.Key);
 
-            ShowMessage($"{Info.SwitchLabel.ToUpperInvariant()} {Level.SwitchesOn}/{Level.SwitchesTotal}", 2.5f);
+            ShowMessage($"{Loc.T(Info.SwitchLabel).ToUpperInvariant()} {Level.SwitchesOn}/{Level.SwitchesTotal}", 2.5f);
 
             if (Level.SwitchesOn == Level.SwitchesTotal)
                 TriggerStory(LevelId + "_power");
@@ -1226,8 +1335,21 @@ namespace TheLostRobotStory.Scenes
         {
             _damageFlash = 0.2f;
             _glitch = Math.Max(_glitch, 0.25f);
-            StartShake(0.15f, 3f);
-            _hitStop = Math.Max(_hitStop, 0.06f);
+            StartShake(0.18f, 4f);
+            _hitStop = Math.Max(_hitStop, 0.07f);
+            _camera.Punch(0.035f);
+            _camera.Kick(new Vector2(-Player.FacingDirection * 6f, -2f));
+        }
+
+        // a melee hit: a tiny freeze and a nudge towards the target sells the impact
+        private void OnEnemyHit(Enemy enemy, bool landed, int side)
+        {
+            if (!landed)
+                return;
+
+            _hitStop = Math.Max(_hitStop, enemy is Boss ? 0.06f : 0.04f);
+            _camera.Kick(new Vector2(-side * 5f, 0f));
+            _camera.Punch(0.012f);
         }
 
         private void OnPlayerDied()
@@ -1243,9 +1365,9 @@ namespace TheLostRobotStory.Scenes
                 _save.RebootsLeft--;
 
                 string reason = _sealedDeath ? "SECTOR SEALED" : "CRITICAL FAILURE";
-                string left = _save.RebootsLeft == 1 ? "1 REBOOT LEFT" : $"{_save.RebootsLeft} REBOOTS LEFT";
+                string left = _save.RebootsLeft == 1 ? "1 REBOOT LEFT" : Loc.F("{0} REBOOTS LEFT", _save.RebootsLeft);
 
-                ShowMessage($"{reason} - REBOOTING AT CHARGING STATION ({left})", 3f);
+                ShowMessage(Loc.F("{0} - REBOOTING AT CHARGING STATION ({1})", Loc.T(reason), left), 3f);
                 SaveGame();
             }
             else
@@ -1510,6 +1632,7 @@ namespace TheLostRobotStory.Scenes
                 DrawBossBar(spriteBatch, w);
                 DrawEscapeTimer(spriteBatch, w);
                 DrawPrompt(spriteBatch, w, h);
+                DrawHint(spriteBatch, w, h);
             }
 
             // cinematic bars for story moments
@@ -1525,24 +1648,26 @@ namespace TheLostRobotStory.Scenes
             if (_bannerTimer > 0 && _letterbox < 0.5f)
             {
                 float alpha = Math.Min(1f, _bannerTimer * 2f);
-                Vector2 size = font.MeasureString(Ui.Safe(_bannerText));
+                string text = Ui.WrapCached(font, _bannerText, 760f);
+                Vector2 size = font.MeasureString(text);
                 Rectangle banner = new Rectangle((int)(w / 2f - size.X / 2f) - 18, 166, (int)size.X + 36, (int)size.Y + 14);
 
                 Theme.Panel(spriteBatch, banner, Theme.AccentLight * alpha, 0.92f * alpha);
-                Ui.TextCentered(spriteBatch, font, _bannerText, w / 2f, 173, Theme.Text * alpha);
+                Ui.TextCentered(spriteBatch, font, text, w / 2f, 173, Theme.Text * alpha);
             }
 
             if (_messageTimer > 0)
             {
                 float alpha = Math.Min(1f, _messageTimer * 2f);
-                Ui.TextCentered(spriteBatch, font, _messageText, w / 2f + 1, 131, Color.Black * (0.7f * alpha));
-                Ui.TextCentered(spriteBatch, font, _messageText, w / 2f, 130, Theme.Text * alpha);
+                string text = Ui.WrapCached(font, _messageText, 900f);
+                Ui.TextCentered(spriteBatch, font, text, w / 2f + 1, 131, Color.Black * (0.7f * alpha));
+                Ui.TextCentered(spriteBatch, font, text, w / 2f, 130, Theme.Text * alpha);
             }
 
             if (_titleTimer > 0)
             {
                 float alpha = Math.Min(1f, _titleTimer);
-                Ui.TextCentered(spriteBatch, Theme.Heading, _titleText, w / 2f, h * 0.3f, Theme.Text * alpha, Theme.TitleScale(2f));
+                Ui.TextCentered(spriteBatch, Theme.Heading, _titleText, w / 2f, h * 0.3f, Theme.Text * alpha, Ui.Fit(Theme.Heading, _titleText, w - 80, Theme.TitleScale(2f)));
                 Theme.Divider(spriteBatch, w / 2f, h * 0.3f + Theme.Heading.LineSpacing * Theme.TitleScale(2f) + 8, 300, Theme.Accent * alpha);
             }
 
@@ -1550,10 +1675,11 @@ namespace TheLostRobotStory.Scenes
             {
                 // spinning square + label, bottom right
                 float alpha = Math.Min(1f, _saveIndicatorTimer * 2f);
-                Vector2 pivot = new Vector2(w - 132, h - 28);
+                float labelWidth = Ui.Measure(Theme.Mono, "SAVING...").X;
+                Vector2 pivot = new Vector2(w - 20 - labelWidth - 14, h - 26);
 
                 spriteBatch.Draw(TextureManager.Pixel, pivot, null, Theme.Positive * alpha, (float)now * 6f, new Vector2(0.5f, 0.5f), 8f, SpriteEffects.None, 0f);
-                Ui.Text(spriteBatch, Theme.Mono, "SAVING...", new Vector2(w - 118, h - 36), Theme.Positive * alpha);
+                Ui.Text(spriteBatch, Theme.Mono, "SAVING...", new Vector2(w - 20 - labelWidth, h - 36), Theme.Positive * alpha);
             }
 
             if (_damageFlash > 0)
@@ -1595,6 +1721,9 @@ namespace TheLostRobotStory.Scenes
             if (_ambush.Count > 0 || Level == null)
                 return null;
 
+            if (Info.Id == "haven")
+                return HavenWaypoint();
+
             LevelRequirements r = Info.Requires;
 
             if ((_escapeTimer >= 0) && Level._doors.Count > 0)
@@ -1619,6 +1748,12 @@ namespace TheLostRobotStory.Scenes
             {
                 var target = Nearest(Level._enemies.Where(e => e.Type == EnemyType.Relay && !e.IsDead).Select(e => e.Center));
                 if (target.HasValue) return (target.Value, "RELAY");
+            }
+
+            foreach (string type in r.Items)
+            {
+                var item = Nearest(Level._items.Where(i => i.Type == type && !i.Collected).Select(i => i.Bounds.Center.ToVector2()));
+                if (item.HasValue) return (item.Value, Loc.T(ItemName(type)).ToUpperInvariant());
             }
 
             if (r.Boss && !Level.BossDefeated)
@@ -1671,10 +1806,23 @@ namespace TheLostRobotStory.Scenes
             return best;
         }
 
+        // the waypoint searches walk every item and panel in the level, so only redo them every few frames
+        private (Vector2 Target, string Label)? _mainCached, _rescueCached;
+        private double _waypointsAt = -1;
+
         private void DrawWaypoints(SpriteBatch spriteBatch, int w, int h)
         {
-            var main = MainWaypoint();
-            var rescue = RescueWaypoint();
+            double now = Clock.Elapsed.TotalSeconds;
+            if (now - _waypointsAt > 0.1 || now < _waypointsAt)
+            {
+                _waypointsAt = now;
+                _mainCached = MainWaypoint();
+                _rescueCached = RescueWaypoint();
+                QuestWaypoints();
+            }
+
+            var main = _mainCached;
+            var rescue = _rescueCached;
 
             if (main.HasValue)
                 DrawWaypoint(spriteBatch, main.Value.Target, main.Value.Label, Theme.AccentLight, w, h);
@@ -1682,16 +1830,26 @@ namespace TheLostRobotStory.Scenes
             if (rescue.HasValue)
                 DrawWaypoint(spriteBatch, rescue.Value.Target, rescue.Value.Label, Theme.Warning, w, h);
 
-            var job = QuestWaypoint();
+            // every job target in this area; the main marker may already be pointing at one of them
+            foreach (var job in _jobMarkers)
+            {
+                if (main.HasValue && Vector2.DistanceSquared(main.Value.Target, job.Target) < 4f)
+                    continue;
 
-            if (job.HasValue)
-                DrawWaypoint(spriteBatch, job.Value.Target, job.Value.Label, new Color(190, 140, 255), w, h);
+                Color color = job.Tracked ? new Color(190, 140, 255) : new Color(150, 120, 210) * 0.85f;
+                DrawWaypoint(spriteBatch, job.Target, job.Label, color, w, h);
+            }
+
+            DrawQuestMarks(spriteBatch);
         }
+
+        // world position -> position on the (virtual 1280x720) screen
+        private Vector2 WorldToScreen(Vector2 world) => _camera.WorldToScreen(world) + _shakeOffset;
 
         private void DrawWaypoint(SpriteBatch spriteBatch, Vector2 world, string label, Color color, int w, int h)
         {
             SpriteFont font = Scenes.Font;
-            Vector2 screen = world + new Vector2((float)Math.Round(_camera.Position.X), (float)Math.Round(_camera.Position.Y));
+            Vector2 screen = WorldToScreen(world);
             float pulse = 0.75f + 0.25f * (float)Math.Sin(Clock.Elapsed.TotalSeconds * 5.0);
             int metres = (int)(Vector2.Distance(world, PlayerCenter) / 32f);
 
@@ -1725,7 +1883,7 @@ namespace TheLostRobotStory.Scenes
             Theme.Disc(spriteBatch, edge, 24f, Theme.Background * 0.7f);
             DrawArrowHead(spriteBatch, edge + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * 14f, angle, 14, color * pulse);
 
-            string text = $"{label} {metres}m";
+            string text = $"{Loc.T(label)} {metres}m";
             Vector2 size = font.MeasureString(Ui.Safe(text));
             Vector2 textPos = edge - new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * 34f;
 
@@ -1768,8 +1926,9 @@ namespace TheLostRobotStory.Scenes
         // world area on screen, padded a bit
         private Rectangle ViewRect(int padding)
         {
-            Vector2 cam = _camera.Position;
-            return new Rectangle((int)-cam.X - padding, (int)-cam.Y - padding, Scenes.ScreenWidth + padding * 2, Scenes.ScreenHeight + padding * 2);
+            Rectangle view = _camera.ViewRect;
+            view.Inflate(padding, padding);
+            return view;
         }
 
         private void UpdateMotes(float dt)
@@ -1943,7 +2102,7 @@ namespace TheLostRobotStory.Scenes
             }
             else if (_gameManager.NearSwitch != null)
             {
-                prompt = "[E] " + Info.SwitchLabel;
+                prompt = "[E] " + Loc.T(Info.SwitchLabel);
             }
             else if (_nearTerminal != null)
             {
@@ -1961,10 +2120,15 @@ namespace TheLostRobotStory.Scenes
             if (prompt == null)
                 return;
 
-            Vector2 size = Scenes.Font.MeasureString(Ui.Safe(prompt));
-            Rectangle box = new Rectangle((int)(w / 2f - size.X / 2f) - 16, h - 78, (int)size.X + 32, (int)size.Y + 14);
+            Vector2 size = Scenes.Font.MeasureString(Ui.Safe(Loc.T(prompt)));
+            // sit above the how-to card when one is showing
+            int y = h - 78;
+            if (_hintTop >= 0)
+                y = Math.Min(y, _hintTop - (int)size.Y - 26);
+
+            Rectangle box = new Rectangle((int)(w / 2f - size.X / 2f) - 16, y, (int)size.X + 32, (int)size.Y + 14);
             Theme.Panel(spriteBatch, box, Theme.Accent);
-            Ui.TextCentered(spriteBatch, Scenes.Font, prompt, w / 2f, h - 71, Theme.Text);
+            Ui.TextCentered(spriteBatch, Scenes.Font, prompt, w / 2f, y + 7, Theme.Text);
         }
 
         private void DrawEscapeTimer(SpriteBatch spriteBatch, int w)
@@ -1973,7 +2137,7 @@ namespace TheLostRobotStory.Scenes
                 return;
 
             int seconds = (int)Math.Ceiling(_escapeTimer);
-            string text = $"SECTOR SEALING  {seconds / 60:00}:{seconds % 60:00}";
+            string text = Loc.F("SECTOR SEALING  {0:00}:{1:00}", seconds / 60, seconds % 60);
             Color color = _escapeTimer < 15 && (int)(_escapeTimer * 4) % 2 == 0 ? Theme.Text : Theme.AccentLight;
 
             Ui.TextCentered(spriteBatch, Scenes.Font, text, w / 2f, 80, color, 1.5f);
@@ -2008,15 +2172,21 @@ namespace TheLostRobotStory.Scenes
         // (or shared far.png / near.png). Without art: placeholder pillars.
         // =====================================================
 
+        // looked up once per level instead of building the names every frame
+        private string _backgroundFor;
+        private Texture2D _farBackground, _nearBackground;
+
         private void DrawBackground(SpriteBatch spriteBatch)
         {
-            Texture2D far =
-                TextureManager.Get($"Backgrounds/{LevelId}_far") ??
-                TextureManager.Get("Backgrounds/far");
+            if (_backgroundFor != LevelId)
+            {
+                _backgroundFor = LevelId;
+                _farBackground = TextureManager.Get($"Backgrounds/{LevelId}_far") ?? TextureManager.Get("Backgrounds/far");
+                _nearBackground = TextureManager.Get($"Backgrounds/{LevelId}_near") ?? TextureManager.Get("Backgrounds/near");
+            }
 
-            Texture2D near =
-                TextureManager.Get($"Backgrounds/{LevelId}_near") ??
-                TextureManager.Get("Backgrounds/near");
+            Texture2D far = _farBackground;
+            Texture2D near = _nearBackground;
 
             float cameraX = -_camera.Position.X;
 

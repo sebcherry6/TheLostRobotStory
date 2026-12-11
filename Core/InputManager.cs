@@ -22,7 +22,16 @@ namespace TheLostRobotStory.Core
 
             PreviousPad = CurrentPad;
             CurrentPad = GamePad.GetState(PlayerIndex.One);
+
+            // which device the player last touched, so hints show the right buttons
+            if (CurrentKeyboard.GetPressedKeyCount() > 0)
+                UsingGamepad = false;
+            else if (CurrentPad.IsConnected &&
+                     (CurrentPad.Buttons != PreviousPad.Buttons || CurrentPad.ThumbSticks.Left.LengthSquared() > 0.25f))
+                UsingGamepad = true;
         }
+
+        public static bool UsingGamepad { get; private set; }
 
         // =====================================================
         // RAW CHECKS

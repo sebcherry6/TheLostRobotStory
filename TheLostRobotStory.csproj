@@ -40,5 +40,6 @@
     <None Update="Content\Levels\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Content\Levels\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Content\Story\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Content\Lang\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

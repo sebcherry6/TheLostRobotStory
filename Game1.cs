@@ -68,9 +68,23 @@ namespace TheLostRobotStory
 
             // UIFont is the fallback; the WebCherry fonts are picked up once they're in Content/Fonts
             SpriteFont fallback = Content.Load<SpriteFont>("UIFont");
-            SpriteFont body = TryLoadFont("Fonts/Body") ?? fallback;
 
-            Theme.Initialize(GraphicsDevice, body, TryLoadFont("Fonts/Heading"), TryLoadFont("Fonts/Mono"));
+            // wider spaces and a little more line spacing, the DOS font is cramped out of the box
+            if (fallback.DefaultCharacter == null && fallback.Characters.Contains('?'))
+                fallback.DefaultCharacter = '?';
+            fallback = FontTweaks.Readable(fallback, 8f, 3);
+            SpriteFont body = TryLoadFont("Fonts/Body") ?? fallback;
+            SpriteFont heading = TryLoadFont("Fonts/Heading");
+            SpriteFont mono = TryLoadFont("Fonts/Mono");
+
+            // a letter a font doesn't have draws as '?' instead of crashing the game
+            foreach (SpriteFont font in new[] { fallback, body, heading, mono })
+            {
+                if (font != null && font.DefaultCharacter == null && font.Characters.Contains('?'))
+                    font.DefaultCharacter = '?';
+            }
+
+            Theme.Initialize(GraphicsDevice, body, heading, mono);
 
             _scenes = new SceneManager(this, body);
             _scenes.Push(new SplashScene());
@@ -94,6 +108,9 @@ namespace TheLostRobotStory
             ApplyResolution(settings);
 
             AudioManager.SetVolumes(settings.MusicVolume, settings.SfxVolume);
+
+            if (Loc.Current != settings.Language)
+                Loc.SetLanguage(settings.Language);
 
             if (Renderer25D.Instance != null)
             {
