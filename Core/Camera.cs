@@ -54,6 +54,8 @@ namespace TheLostRobotStory.Core
             c.Y = SmoothDamp(c.Y, targetPosition.Y, ref _velocity.Y, SmoothY, dt);
             Center = c;
 
+            _extraBottom = MathHelper.Lerp(_extraBottom, 0f, 1f - (float)Math.Exp(-3f * dt));
+
             // zoom: ease towards the target, punches fade out quickly
             _punch = MathHelper.Lerp(_punch, 0f, 1f - (float)Math.Exp(-9f * dt));
             float wanted = MathHelper.Clamp(TargetZoom, 0.7f, 1.4f) * (1f + _punch);
@@ -82,6 +84,10 @@ namespace TheLostRobotStory.Core
 
         public void SetWorldBounds(Rectangle bounds) => _worldBounds = bounds;
 
+        // how far the camera may go below the bottom of the level. Used in conversations so the
+        // people talking sit above the dialogue box instead of behind it; eases back to 0 after.
+        private float _extraBottom;
+
         private void ClampToWorld()
         {
             if (_worldBounds == null)
@@ -92,7 +98,7 @@ namespace TheLostRobotStory.Core
             Vector2 c = Center;
 
             c.X = world.Width <= half.X * 2 ? world.X + world.Width / 2f : MathHelper.Clamp(c.X, world.X + half.X, world.Right - half.X);
-            c.Y = world.Height <= half.Y * 2 ? world.Y + world.Height / 2f : MathHelper.Clamp(c.Y, world.Y + half.Y, world.Bottom - half.Y);
+            c.Y = world.Height <= half.Y * 2 ? world.Y + world.Height / 2f : MathHelper.Clamp(c.Y, world.Y + half.Y, world.Bottom - half.Y + _extraBottom);
 
             Center = c;
         }
@@ -114,9 +120,10 @@ namespace TheLostRobotStory.Core
         public void SetZoom(float zoom) => TargetZoom = zoom;
 
         // used while the world is paused (conversations): glide to a point and a zoom
-        public void Frame(Vector2 target, float zoom, float dt)
+        public void Frame(Vector2 target, float zoom, float dt, float allowBelow = 0f)
         {
             dt = Math.Min(dt, 0.05f);
+            _extraBottom = MathHelper.Lerp(_extraBottom, allowBelow, 1f - (float)Math.Exp(-4f * dt));
 
             Vector2 c = Center;
             c.X = SmoothDamp(c.X, target.X, ref _velocity.X, 0.35f, dt);
@@ -138,6 +145,7 @@ namespace TheLostRobotStory.Core
             Center = position;
             _velocity = Vector2.Zero;
             _kick = _kickVelocity = Vector2.Zero;
+            _extraBottom = 0f;
             Zoom = TargetZoom;
             ClampToWorld();
         }

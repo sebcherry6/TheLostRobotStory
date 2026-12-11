@@ -21,7 +21,7 @@ static void WriteCrashLog(Exception ex)
     if (ex == null)
         return;
 
-    string report = $"[{DateTime.Now}] {ex}{Environment.NewLine}{Environment.NewLine}";
+    string report = $"[{DateTime.Now}] v{TheLostRobotStory.Core.GameVersion.Text} {Environment.OSVersion}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}";
 
     try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "crash.log"), report); } catch { }
 
