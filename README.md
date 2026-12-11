@@ -45,19 +45,24 @@ R-01 doesn't want to just hide. It wants to wake up every machine on ECHO-9. All
 
 - **Six chapters** across a huge orbital facility: assembly lines, flooded tunnels, research labs, a furnace, a launch bay and the core itself.
 - **Haven, a home between missions**: a hidden town of free machines. Talk to them, take on jobs, spend scrap, play the arcade and take the lift back to any area you've finished.
-- **Jobs from the free machines**: find a lost bulb, recover stolen memories, free a choir of singing speakers, crack hidden stashes and more. Every job you finish shows up in the ending.
+- **Jobs from the free machines**: find a lost bulb, recover stolen memories, free a choir of singing speakers, crack hidden stashes and more. Every job you finish shows up in the ending. Some of them matter more than others: the lift won't take you further until Haven's generators are steady, and nobody knows the way to the core until KX-1 gets its memories back.
+- **You always know where to go**: a **!** over a machine's head means it has a job for you, a green **?** means you can hand one in. Markers point to every job part in the area you're in, and in Haven the lift tells you which areas still hold parts you need.
 - **New ways to move**: wall clamps for climbing shafts and a mag-tether for swinging from anchors. The side rooms in every area are built around them.
 - **Mini-games that open things up**: hack panels, recalibrate generators, restore memory banks, and beat BYTE's high score in BYTE RUN.
 - **Scrap and upgrades**: destroyed machines drop scrap. SPROCKET's workbench turns it into armour plating, a harder-hitting servo arm, a stronger arc, a faster-recharging dash, a scrap magnet and a better scan lens.
 - **Scan pulse**: reveals caches and cracked walls hidden in the level.
-- **Abilities you earn as you go**: double jump, a welding arc repurposed as a gun, a spread shot and an overclock dash. R-01 was built to fix things, so it fights with its tools.
+- **Abilities you earn as you go**: double jump, a welding arc repurposed as a gun, a spread shot and an overclock dash. R-01 was built to fix things, so it fights with its tools, and you can see every upgrade on it. Take enough hits and you'll see that too.
+- **Learn as you play**: the first area is a tutorial that walks you through everything R-01 can do. Later, the first time you meet a new move or a new hazard, a short card at the bottom of the screen shows you how to deal with it.
 - **Enemies with their own personalities**: security units that swing their claws, interceptors that pounce, shielded enforcers you have to outsmart, sentries and ceiling turrets.
 - **Three boss fights**: an experimental guardian that *adapts* to how you attack, the relentless WARDEN-7, and THE CORE itself.
 - **A world that fights back**: conveyor belts, crushers, acid, molten metal, laser gates, flame vents, crumbling platforms and lockdowns that seal the room until every unit is down.
 - **Choices that matter**: what you do when M-4 is captured changes the rest of the story, and the ending shows every machine you helped along the way.
 - **Lore to find**: terminals with the facility's history and hidden research data that adds its own page to the ending.
+- **A camera that keeps up**: it looks ahead when you run, looks down when you fall, pulls back for dashes, swings and boss arenas, and moves in on whoever is talking. Hits land with a short freeze and a kick.
+- **Every chapter starts with a picture**: rendered artwork behind the intro and every chapter card.
 - **A station that feels alive**: drifting sparks, dust, steam and distant lights in every area, glowing lamps, broken machines that fly apart, screen glitches when you get hit, and its own ambient soundscape per area. Don't like the glitch and grain? Turn off **Screen effects** in Options.
 - **Fair but demanding**: charging stations are rare, and you get three reboots per area. Use them all and the area starts over.
+- **Five languages**: English, Polski, Deutsch, Français and Español. Switch any time in Options.
 
 ## Screens
 
@@ -91,17 +96,27 @@ R-01 doesn't want to just hide. It wants to wake up every machine on ECHO-9. All
 | Journal | `Tab` | `Back` |
 | Pause | `Esc` or `P` | `Start` |
 
-Double jump, shooting and dashing unlock as you progress. Wall clamps and the mag-tether come from SPROCKET when you first reach Haven, and the scan pulse is a gift from LUMEN.
+The how-to cards show the right buttons for whatever you're playing with, keyboard or gamepad. Double jump, shooting and dashing unlock as you progress. Wall clamps and the mag-tether come from SPROCKET when you first reach Haven, and the scan pulse is a gift from LUMEN.
 
 ### Reading the screen
 
-- **Top left**: R-01's health (red pips), current upgrade and remaining **reboots** (green batteries).
-- **Top right**: what the area needs from you before the exit opens.
+- **Top left**: R-01's energy cells, current upgrade, the five evolution diamonds and your remaining **reboots** (green batteries).
+- **Top right**: what the area needs from you before the exit opens. In Haven it also tells you what's keeping the lift locked and who has work for you.
 - **Pink arrow**: points to your current objective. When it's on screen, a marker floats above it instead.
 - **Orange arrow**: shows up when M-4 needs rescuing.
-- **Purple arrow**: points to the job you're tracking. Open the journal (`Tab`) and press `Enter` on a job to track it.
+- **Purple arrows**: point to every part your jobs still need in this area. The brightest one is the job you're tracking. Open the journal (`Tab`) and press `Enter` on a job to track it.
+- **Over a machine's head**: yellow **!** has a job for you, green **?** is ready to hand in, a faint **?** means the job is still going.
+- **Bottom of the screen**: how-to cards. They go green and disappear once you've done what they show, or after a few seconds.
 - **Scrap counter**: under your health. The bar next to it is the scan pulse recharging.
 - **Lockdown**: red gates seal the room. Destroy every unit inside to open them.
+
+### Options
+
+- **Language**: English, Polski, Deutsch, Français, Español.
+- **Music** and **sound** volume.
+- **Fullscreen** and **window size**.
+- **Graphics**: Classic, Low, Medium or High. Lower settings run better on older machines.
+- **Screen effects**: turn off the glitch, grain and scanlines if you'd rather have a clean picture.
 
 ### Tips from me
 
@@ -115,6 +130,8 @@ Double jump, shooting and dashing unlock as you progress. Wall clamps and the ma
 8. **Look up.** Every area has a side room above it that you can only reach with the wall clamps or the mag-tether. Come back with the Haven lift once you have them.
 9. **Swing, then let go at the top.** The mag-tether keeps your momentum when you release, and you can still double jump after.
 10. **Spend your scrap.** SPROCKET's upgrades make the late areas a lot kinder.
+11. **Lift locked?** Check the top right. Someone in Haven needs a hand first.
+12. **Bosses can't follow you into molten metal.** WARDEN-7 will stop at the edge of a pool, which buys you a second.
 
 ---
 
@@ -151,8 +168,8 @@ Systems/    background atmosphere and other visual systems
 Entities/   player, enemies, bosses, projectiles
 World/      levels, traps, machinery, doors, terminals, M-4
 Scenes/     menus, gameplay, Haven, dialogue, journal, mini-games, story pages, splash
-UI/         HUD and drawing helpers
-Content/    art, sound, music, fonts, level maps and the story script
+UI/         HUD, text and font helpers
+Content/    art, sound, music, fonts, level maps, the story script and translations (Lang/)
 Tools/      the level builder used to make the maps
 docs/       images for this page
 ```
@@ -161,6 +178,10 @@ docs/       images for this page
 
 Levels are plain text maps in `Content/Levels/`, one character per tile. `levels.json` controls titles, exit requirements, bosses, story triggers and which machines, panels and items appear in each map. `Content/Story/story.json` holds every line of dialogue, and `Content/Story/quests.json` holds the Haven machines and their jobs. Edit them and rebuild. No code changes needed.
 
+### Translations
+
+Each language is a file in `Content/Lang/` (`pl.json`, `de.json`, `fr.json`, `es.json`) that maps the English text to its translation. Anything missing from a file simply shows in English, so if you add new text to the story or the levels, add the same English line to each language file with its translation. The game's name stays "The Lost Robot Story" in every language.
+
 
 ---
 
@@ -168,6 +189,6 @@ Levels are plain text maps in `Content/Levels/`, one character per tile. `levels
 
 Design, programming and story by **WebCherry**.
 
-Fonts: Good Old DOS (pixel UI), Inter (SIL Open Font License). Built with [MonoGame](https://monogame.net).
+Font: Good Old DOS. Built with [MonoGame](https://monogame.net).
 
 <p align="center"><sub>&lt; &#9679; &gt; &nbsp; WEBCHERRY</sub></p>
