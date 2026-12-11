@@ -21,12 +21,20 @@ foreach ($rid in $Runtimes) {
     if (Test-Path "$out.zip") { Remove-Item "$out.zip" -Force }
 
     Write-Host "Building $name" -ForegroundColor Cyan
-    dotnet publish -c Release -r $rid --self-contained true -p:PublishSingleFile=false -o $out
+    dotnet publish "TheLostRobotStory.csproj" -c Release -r $rid --self-contained true -p:PublishSingleFile=false -o $out
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $rid" }
 
     # players don't need debug symbols
     Get-ChildItem $out -Filter *.pdb | Remove-Item -Force
 
-    Compress-Archive -Path $out -DestinationPath "$out.zip"
+    # tar.exe (built into Windows 10+) writes normal / paths in the zip, Compress-Archive on
+    # Windows PowerShell writes \ which other unzip tools choke on
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) {
+        tar.exe -a -c -f "$out.zip" -C "publish" $name
+        if ($LASTEXITCODE -ne 0) { throw "zipping failed for $rid" }
+    }
+    else {
+        Compress-Archive -Path $out -DestinationPath "$out.zip"
+    }
     Write-Host "Done: $out.zip" -ForegroundColor Green
 }
