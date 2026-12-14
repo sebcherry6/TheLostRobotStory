@@ -34,6 +34,12 @@ sampler2D NormalSampler = sampler_state { Texture = <NormalMap>; MinFilter = Lin
 sampler2D DetailSampler = sampler_state { Texture = <DetailMap>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Wrap; };
 sampler2D SpriteSampler = sampler_state { Texture = <SpriteTexture>; };
 
+// SpriteNormal technique: a normal map with the same layout as the sprite sheet
+// (x right, y down, z towards the viewer, packed into 0..1)
+texture SpriteNormalTexture;
+sampler2D SpriteNormalSampler = sampler_state { Texture = <SpriteNormalTexture>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Clamp; AddressV = Clamp; };
+float SpriteFlip;       // -1 when the sprite is drawn mirrored
+
 struct GBufferOut
 {
     float4 Albedo : COLOR0;
@@ -117,7 +123,7 @@ float Height(float2 uv)
     return dot(c.rgb, float3(0.3, 0.5, 0.2)) * 0.6 + c.a * 0.6;
 }
 
-GBufferOut SpritePS(SpriteIn input)
+GBufferOut SpriteShade(SpriteIn input, float4 normalMap)
 {
     float4 tex = tex2D(SpriteSampler, input.TexCoord);
     float alpha = tex.a * input.Color.a;
@@ -131,6 +137,11 @@ GBufferOut SpritePS(SpriteIn input)
     float gx = Height(input.TexCoord + dx) - Height(input.TexCoord - dx);
     float gy = Height(input.TexCoord + dy) - Height(input.TexCoord - dy);
     float3 normal = normalize(float3(-gx * SpriteBump, -gy * SpriteBump, 1));
+
+    // a real normal map wins wherever it has coverage (effects drawn on the sheet don't)
+    float3 mapped = normalMap.rgb * 2 - 1;
+    mapped.x *= SpriteFlip;
+    normal = lerp(normal, normalize(mapped + float3(0, 0, 0.001)), step(0.5, normalMap.a));
 
     // lights, screens and eyes in the art are bright and saturated: let them glow
     float hi = max(albedo.r, max(albedo.g, albedo.b));
@@ -149,6 +160,16 @@ GBufferOut SpritePS(SpriteIn input)
     return o;
 }
 
+GBufferOut SpritePS(SpriteIn input)
+{
+    return SpriteShade(input, float4(0.5, 0.5, 1, 0));
+}
+
+GBufferOut SpriteNormalPS(SpriteIn input)
+{
+    return SpriteShade(input, tex2D(SpriteNormalSampler, input.TexCoord));
+}
+
 technique Mesh
 {
     pass P0
@@ -163,5 +184,13 @@ technique Sprite
     pass P0
     {
         PixelShader = compile PS_SHADERMODEL SpritePS();
+    }
+};
+
+technique SpriteNormal
+{
+    pass P0
+    {
+        PixelShader = compile PS_SHADERMODEL SpriteNormalPS();
     }
 };

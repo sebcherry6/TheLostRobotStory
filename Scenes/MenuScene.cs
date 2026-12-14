@@ -337,7 +337,9 @@ namespace TheLostRobotStory.Scenes
             if (player != null)
             {
                 Shadow(spriteBatch, feet, 56);
-                int frame = (int)(Time / 0.08f) % 6;
+                // 10-frame run cycle on the rendered sheet, 6 on the old pixel art
+                int runFrames = Math.Min(10, player.Width / (32 * Sprites.ScaleOf(player)));
+                int frame = (int)(Time / 0.066f) % runFrames;
                 Rectangle source = Sprites.FrameRect(player, frame, 32, 32, 1);
                 spriteBatch.Draw(player, new Rectangle((int)feet.X - 48, (int)feet.Y - 96, 96, 96), source, lit);
             }
@@ -459,7 +461,7 @@ namespace TheLostRobotStory.Scenes
 
             if (player != null)
             {
-                int frame = (int)(Time / 0.08f) % 6;
+                int frame = (int)(Time / 0.08f) % Math.Min(6, player.Width / 32);
                 Rectangle source = new Rectangle(frame * 32, 32, 32, 32); // row 1 = run
                 Rectangle dest = new Rectangle((int)playerFeet.X - 16 * scale, (int)playerFeet.Y - 32 * scale, 32 * scale, 32 * scale);
                 spriteBatch.Draw(player, dest, source, Color.White);

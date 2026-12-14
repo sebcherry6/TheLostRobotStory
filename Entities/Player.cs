@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System.Collections.Generic;
 using TheLostRobotStory.Core;
+using TheLostRobotStory.Render;
 using TheLostRobotStory.Systems;
 using TheLostRobotStory.World;
 
@@ -1741,7 +1742,7 @@ namespace TheLostRobotStory.Entities
             DrawTether(spriteBatch);
 
             SpriteEffects flip =
-                FacingDirection == -1
+                DrawFlipped
                 ? SpriteEffects.FlipHorizontally
                 : SpriteEffects.None;
 
@@ -1759,15 +1760,26 @@ namespace TheLostRobotStory.Entities
                     spriteBatch.Draw(Sheet, ghost.Destination, ghost.Source, new Color(GlowColor) * (fade * 0.45f), 0f, Vector2.Zero, ghost.Flip, 0f);
                 }
 
-                spriteBatch.Draw(
-                    Sheet,
-                    SpriteDestination(frame),
-                    frame,
-                    tint,
-                    0f,
-                    Vector2.Zero,
-                    flip,
-                    0f);
+                // with the 2.5D renderer and a normal map, the lamps light R-01 like a 3D model
+                Texture2D normals = NormalSheet;
+                Renderer25D renderer = Renderer25D.Instance;
+
+                if (normals != null && renderer != null && renderer.DrawingSprites)
+                {
+                    renderer.DrawWithNormals(spriteBatch, Sheet, normals, SpriteDestination(frame), frame, tint, flip);
+                }
+                else
+                {
+                    spriteBatch.Draw(
+                        Sheet,
+                        SpriteDestination(frame),
+                        frame,
+                        tint,
+                        0f,
+                        Vector2.Zero,
+                        flip,
+                        0f);
+                }
 
                 return;
             }
@@ -1869,6 +1881,38 @@ namespace TheLostRobotStory.Entities
         private int _sheetKey = -1;
         private Texture2D _sheet;
 
+        // matching normal map ("..._hd_n.png", same layout as the colour sheet), or null
+        public Texture2D NormalSheet
+        {
+            get
+            {
+                Texture2D sheet = Sheet;
+
+                if (sheet != _normalFor)
+                {
+                    _normalFor = sheet;
+                    int key = Math.Clamp(EvolutionStage, 0, 4) * 3 + Condition;
+                    _normalSheet = sheet == TextureManager.Player
+                        ? TextureManager.Get("player_hd_n")
+                        : TextureManager.Get($"Player/r01_s{key / 3}_c{key % 3}_hd_n");
+
+                    // only use it if it lines up with the colour sheet
+                    if (_normalSheet != null && (_normalSheet.Width != sheet.Width || _normalSheet.Height != sheet.Height))
+                        _normalSheet = null;
+                }
+
+                return _normalSheet;
+            }
+        }
+
+        private Texture2D _normalFor, _normalSheet;
+
+        // R-01 faces the wall while he slides down it, whichever way the stick points
+        private bool DrawFlipped =>
+            _animState == "wallslide" && _wallSide != 0 ? _wallSide < 0 : FacingDirection == -1;
+
+        private string _animState = "idle";
+
         private Color EvolutionTint()
         {
             switch (EvolutionStage)
@@ -1924,19 +1968,26 @@ namespace TheLostRobotStory.Entities
 
         // =====================================================
         // ANIMATION
-        // Sprite sheet layout expected in Content/Textures/player.png:
-        // 32x32 frames, one animation per row:
-        // 0 idle(4)  1 run(6)  2 jump(2)  3 fall(2)  4 attack(4)  5 dash(2)
+        // Rendered sheets (Textures/Player/r01_s*_c*_hd.png, player_hd.png): 96px frames,
+        // 10 across, one animation per row:
+        // 0 idle(8)  1 run(10)  2 jump(3)  3 fall(4)  4 attack(6)  5 dash(4)
+        // 6 wallslide(2)  7 swing(4)  8 hurt(2)  9 land(2)
+        // The old 32px player.png only has the first six rows with fewer frames; AddRow
+        // trims to whatever the sheet actually has, and missing rows just aren't used.
         // =====================================================
 
         private void SetupAnimations()
         {
-            AddRow("idle", 0, 4, 0.22f, true);
-            AddRow("run", 1, 6, 0.11f, true);
-            AddRow("jump", 2, 2, 0.12f, false);
-            AddRow("fall", 3, 2, 0.14f, true);
-            AddRow("attack", 4, 4, 0.075f, false);
-            AddRow("dash", 5, 2, 0.07f, true);
+            AddRow("idle", 0, 8, 0.14f, true);
+            AddRow("run", 1, 10, 0.066f, true);
+            AddRow("jump", 2, 3, 0.09f, false);
+            AddRow("fall", 3, 4, 0.1f, true);
+            AddRow("attack", 4, 6, 0.05f, false);
+            AddRow("dash", 5, 4, 0.05f, true);
+            AddRow("wallslide", 6, 2, 0.15f, true);
+            AddRow("swing", 7, 4, 0.14f, true);
+            AddRow("hurt", 8, 2, 0.1f, false);
+            AddRow("land", 9, 2, 0.06f, false);
 
             _animation.Play("idle");
         }
@@ -1953,6 +2004,16 @@ namespace TheLostRobotStory.Entities
             bool loop)
         {
             int frameSize = 32 * SheetScale;
+            Texture2D sheet = TextureManager.Player;
+
+            // an older sheet may have fewer rows or frames than the rendered one
+            if (sheet != null)
+            {
+                if ((row + 1) * frameSize > sheet.Height)
+                    return;
+
+                frameCount = Math.Min(frameCount, sheet.Width / frameSize);
+            }
 
             List<Rectangle> frames = new();
 
@@ -1977,14 +2038,24 @@ namespace TheLostRobotStory.Entities
         {
             string state;
 
+            bool knockedBack = !_grounded && _invincibleTimer > _invincibleDuration - 0.3f;
+
             if (IsDashing)
                 state = "dash";
             else if (IsAttacking)
                 state = "attack";
+            else if (knockedBack && _animation.Has("hurt"))
+                state = "hurt";
+            else if (TetherAnchor.HasValue && _animation.Has("swing"))
+                state = "swing";
+            else if (IsWallSliding && _animation.Has("wallslide"))
+                state = "wallslide";
             else if (!_grounded && (_airTime > 0.08f || velocity.Y < -60f))
                 state = velocity.Y < 0 ? "jump" : "fall";
             else if (Math.Abs(velocity.X) > 25f)
                 state = "run";
+            else if (_landSquash > 0f && _animation.Has("land"))
+                state = "land";
             else
                 state = "idle";
 
@@ -2011,6 +2082,7 @@ namespace TheLostRobotStory.Entities
 
             UpdateGhosts(dt);
 
+            _animState = state;
             _animation.Play(state);
 
             // squash when landing, stretch while in the air
@@ -2063,7 +2135,7 @@ namespace TheLostRobotStory.Entities
                 return SpriteShape.FromRect(Bounds);
 
             Rectangle frame = _animation.CurrentFrame;
-            return SpriteShape.FromTexture(Sheet, frame, SpriteDestination(frame), FacingDirection == -1);
+            return SpriteShape.FromTexture(Sheet, frame, SpriteDestination(frame), DrawFlipped);
         }
 
         // =====================================================
@@ -2127,7 +2199,7 @@ namespace TheLostRobotStory.Entities
             int s = SheetScale;
             float bodyCentre = body.X + body.Width / 2f;
 
-            if (FacingDirection == -1)
+            if (DrawFlipped)
                 bodyCentre = frame.Width / s - bodyCentre;
 
             int x = (int)Math.Round(position.X + size.X / 2f - bodyCentre);

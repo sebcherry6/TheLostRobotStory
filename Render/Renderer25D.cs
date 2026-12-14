@@ -39,6 +39,13 @@ namespace TheLostRobotStory.Render
 
         public Effect SpriteEffect => _gbuffer;
 
+        // true between BeginSprites and EndSprites (the G-buffer sprite pass)
+        public bool DrawingSprites { get; private set; }
+
+        private Matrix _spriteMatrix;
+        private SamplerState _spriteSampler;
+        private EffectTechnique _spriteTechnique, _spriteNormalTechnique;
+
         private readonly GraphicsDevice _device;
         private Effect _gbuffer, _deferred;
 
@@ -152,6 +159,57 @@ namespace TheLostRobotStory.Render
             Set(_gbuffer, "SpriteRough", 0.45f);
             Set(_gbuffer, "SpriteMetal", 0.35f);
             _gbuffer.CurrentTechnique = _gbuffer.Techniques["Sprite"];
+        }
+
+        // ---------------------------------------------------------------- sprites into the G-buffer
+
+        public void BeginSprites(SpriteBatch spriteBatch, SamplerState sampler, Matrix camera)
+        {
+            _spriteMatrix = camera;
+            _spriteSampler = sampler;
+            _spriteTechnique ??= _gbuffer.Techniques["Sprite"];
+            _spriteNormalTechnique ??= _gbuffer.Techniques["SpriteNormal"];   // null with an older GBuffer.fx
+
+            _gbuffer.CurrentTechnique = _spriteTechnique;
+            DrawingSprites = true;
+            BeginBatch(spriteBatch);
+        }
+
+        public void EndSprites(SpriteBatch spriteBatch)
+        {
+            spriteBatch.End();
+            DrawingSprites = false;
+        }
+
+        private void BeginBatch(SpriteBatch spriteBatch) =>
+            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, _spriteSampler,
+                DepthStencilState.None, RasterizerState.CullNone, _gbuffer, _spriteMatrix);
+
+        // Draws one sprite whose normals come from a normal map (same layout as the sprite sheet)
+        // instead of being guessed from its brightness, so the level's lights shade it like a
+        // 3D model. Breaks the batch for this one draw, so keep it for R-01 and the like.
+        public void DrawWithNormals(SpriteBatch spriteBatch, Texture2D texture, Texture2D normals,
+            Rectangle destination, Rectangle source, Color tint, SpriteEffects flip)
+        {
+            if (_spriteNormalTechnique == null || !DrawingSprites)
+            {
+                spriteBatch.Draw(texture, destination, source, tint, 0f, Vector2.Zero, flip, 0f);
+                return;
+            }
+
+            spriteBatch.End();
+
+            _gbuffer.CurrentTechnique = _spriteNormalTechnique;
+            Set(_gbuffer, "SpriteNormalTexture", normals);
+            // a mirrored sprite has its normals pointing the wrong way left/right
+            Set(_gbuffer, "SpriteFlip", (flip & SpriteEffects.FlipHorizontally) != 0 ? -1f : 1f);
+
+            BeginBatch(spriteBatch);
+            spriteBatch.Draw(texture, destination, source, tint, 0f, Vector2.Zero, flip, 0f);
+            spriteBatch.End();
+
+            _gbuffer.CurrentTechnique = _spriteTechnique;
+            BeginBatch(spriteBatch);
         }
 
         public void AddLight(Vector2 position, float radius, Color color, float intensity = 1f, float height = 48f)
