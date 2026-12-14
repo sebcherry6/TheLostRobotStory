@@ -136,6 +136,8 @@ namespace TheLostRobotStory.Systems
         // PLAY ANIMATION
         // =====================================================
 
+        public bool Has(string name) => _animations.ContainsKey(name);
+
         public void Play(
             string name)
         {
